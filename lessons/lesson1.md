@@ -120,7 +120,10 @@ typedef struct {
 } Termek;
 
 int main(void) {
-    const Termek eredeti[] = {{1, "Monitor", 68000}, {2, "Eger", 12000}};
+    const Termek eredeti[] = {
+        {1, "Monitor", 68000},
+        {2, "Eger", 12000}
+    };
     Termek masolat[2];
     FILE *f = fopen("termekek.dat", "wb");
     if (!f) {
