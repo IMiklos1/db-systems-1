@@ -1,6 +1,6 @@
 # SQL-munkafüzet – Dolgozók, osztályok, projektek és bérsávok
 
-Ez az öt feladatsor a 8. gyakorlathoz kapott külön SQLite-feladatlapot dolgozza fel. Új, üres gyakorló adatbázist használj: a táblanevek részben egyeznek a [7. gyakorlattal](lesson7.md), de a séma és az adatok nem. Az itt szereplő nevek fiktív mintaadatok; a kipróbáláshoz ne adj meg személyes adatot. A parancssori SQLite-ban a `.open` kliensparancs, az SQLite-t kezelő grafikus szerkesztőben egyszerűen nyiss új adatbázist.
+Ez az öt feladatsor az Oracle APEX **SQL Workshop** felületén végezhető el. Használj külön, üres gyakorlósémát: a táblanevek részben egyeznek a [7. gyakorlattal](lesson7.md), de a séma és az adatok nem. Több utasításhoz használd a **SQL Scripts**, egyetlen lekérdezéshez a **SQL Commands** felületet. A blokkokat sorrendben futtasd. A nevek fiktívek; ne adj meg személyes adatot.
 
 ## 1. Dolgozók: DML, dátumok, szűrés és összesítés
 
@@ -13,50 +13,51 @@ erDiagram
         text nev
         text varos
         text beosztas
-        text belepes
+        date belepes
         integer fizetes
         text osztaly "kezdetben szöveges érték"
     }
     datumproba {
-        text ertek "független ideiglenes próbatábla"
+        text ertek "független próbatábla"
     }
 ```
 
 ```sql
-PRAGMA foreign_keys = ON;
 CREATE TABLE dolgozo (
     kod INTEGER PRIMARY KEY,
-    nev TEXT NOT NULL,
-    varos TEXT,
-    beosztas TEXT,
-    belepes TEXT DEFAULT CURRENT_DATE,
+    nev VARCHAR2(100 CHAR) NOT NULL,
+    varos VARCHAR2(60 CHAR),
+    beosztas VARCHAR2(60 CHAR),
+    belepes DATE DEFAULT TRUNC(CURRENT_DATE),
     fizetes INTEGER CHECK (fizetes >= 0),
-    osztaly TEXT
+    osztaly VARCHAR2(60 CHAR)
 );
-INSERT INTO dolgozo VALUES
-    (1016, 'Adat Anna', 'Eger', 'Programozó', '2010-09-01', 290000, 'Fejlesztés'),
-    (1026, 'Béta János', 'Eger', 'Tesztelő', '2005-01-01', 270000, 'Fejlesztés'),
-    (1028, 'Cseh Márk', 'Miskolc', 'Programozó', '2011-03-15', 250000, 'Fejlesztés'),
-    (1039, 'Delta Jenő', 'Budapest', 'Elnök', '2005-01-01', 650000, 'Irányítás'),
-    (1099, 'Minta Virág', 'Eger', 'Tesztelő', '2006-03-01', 280000, 'Fejlesztés'),
-    (1100, 'Farkas Elemér', 'Miskolc', 'Tesztelő', '2010-03-30', 320000, 'Fejlesztés'),
-    (1113, 'Mérleg Teréz', 'Budapest', 'Elemző', '2009-08-05', 250000, 'Fejlesztés'),
-    (1214, 'Gál Pál', 'Budapest', 'Eladó', '2012-11-01', 270000, 'Terjesztés'),
-    (1118, 'Mintás Elek', 'Budapest', 'Tervező', '2013-03-13', 350000, 'Fejlesztés'),
-    (1125, 'Körte Dóra', 'Miskolc', 'Programozó', '2013-08-21', 340000, 'Fejlesztés'),
-    (1133, 'Jel Edit', 'Miskolc', 'Titkár', '2015-10-10', 220000, 'Irányítás'),
-    (1140, 'Gomba Huba', 'Miskolc', 'Könyvelő', '2010-05-19', 430000, 'Irányítás'),
-    (1142, 'Sári Béla', 'Miskolc', 'Programozó', '2007-06-01', 290000, 'Fejlesztés'),
-    (1147, 'Réti Győző', 'Miskolc', 'Eladó', '2014-02-20', 300000, 'Terjesztés'),
-    (1151, 'Szilva Tünde', 'Miskolc', 'Tervező', '2013-03-13', 350000, 'Fejlesztés'),
-    (1166, 'Bor Virág', 'Eger', 'Eladó', '2016-05-07', 220000, 'Terjesztés'),
-    (1169, 'Vadas Barna', NULL, 'Programozó', NULL, 250000, 'Fejlesztés');
+INSERT ALL
+    INTO dolgozo VALUES (1016, 'Adat Anna', 'Eger', 'Programozó', DATE '2010-09-01', 290000, 'Fejlesztés')
+    INTO dolgozo VALUES (1026, 'Béta János', 'Eger', 'Tesztelő', DATE '2005-01-01', 270000, 'Fejlesztés')
+    INTO dolgozo VALUES (1028, 'Cseh Márk', 'Miskolc', 'Programozó', DATE '2011-03-15', 250000, 'Fejlesztés')
+    INTO dolgozo VALUES (1039, 'Delta Jenő', 'Budapest', 'Elnök', DATE '2005-01-01', 650000, 'Irányítás')
+    INTO dolgozo VALUES (1099, 'Minta Virág', 'Eger', 'Tesztelő', DATE '2006-03-01', 280000, 'Fejlesztés')
+    INTO dolgozo VALUES (1100, 'Farkas Elemér', 'Miskolc', 'Tesztelő', DATE '2010-03-30', 320000, 'Fejlesztés')
+    INTO dolgozo VALUES (1113, 'Mérleg Teréz', 'Budapest', 'Elemző', DATE '2009-08-05', 250000, 'Fejlesztés')
+    INTO dolgozo VALUES (1214, 'Gál Pál', 'Budapest', 'Eladó', DATE '2012-11-01', 270000, 'Terjesztés')
+    INTO dolgozo VALUES (1118, 'Mintás Elek', 'Budapest', 'Tervező', DATE '2013-03-13', 350000, 'Fejlesztés')
+    INTO dolgozo VALUES (1125, 'Körte Dóra', 'Miskolc', 'Programozó', DATE '2013-08-21', 340000, 'Fejlesztés')
+    INTO dolgozo VALUES (1133, 'Jel Edit', 'Miskolc', 'Titkár', DATE '2015-10-10', 220000, 'Irányítás')
+    INTO dolgozo VALUES (1140, 'Gomba Huba', 'Miskolc', 'Könyvelő', DATE '2010-05-19', 430000, 'Irányítás')
+    INTO dolgozo VALUES (1142, 'Sári Béla', 'Miskolc', 'Programozó', DATE '2007-06-01', 290000, 'Fejlesztés')
+    INTO dolgozo VALUES (1147, 'Réti Győző', 'Miskolc', 'Eladó', DATE '2014-02-20', 300000, 'Terjesztés')
+    INTO dolgozo VALUES (1151, 'Szilva Tünde', 'Miskolc', 'Tervező', DATE '2013-03-13', 350000, 'Fejlesztés')
+    INTO dolgozo VALUES (1166, 'Bor Virág', 'Eger', 'Eladó', DATE '2016-05-07', 220000, 'Terjesztés')
+    INTO dolgozo VALUES (1169, 'Vadas Barna', NULL, 'Programozó', NULL, 250000, 'Fejlesztés')
+SELECT 1 FROM dual;
 INSERT INTO dolgozo (kod, nev) VALUES (1173, 'Minta Ilona');
+COMMIT;
 ```
 
 ### Feladatok
 
-1. Olvasd ki a rendszerdátumot. Próbáld ki egy külön táblában a `2015.11.19`, `11.19.2015`, `19.11.2015`, `2015-11-19` és `11-19-2015` alakokat. Vizsgáld meg külön, mit tárol el a SQLite és mit ismer fel a `date(...)`; a további feladatokban használj ISO-dátumot.
+1. Olvasd ki az aktuális dátumot. Próbáld ki a `2015.11.19`, `11.19.2015`, `19.11.2015`, `2015-11-19` és `11-19-2015` alakokat. Alakítsd át a szövegeket `TO_DATE`-tel, a megfelelő formátummaszk megadásával. A további feladatokban használj `DATE 'YYYY-MM-DD'` literált.
 2. Listázd a tábla minden sorát; vegyél fel egy új, fiktív dolgozót. Minta Ilona adatait először egészítsd ki Miskolccal és `Elemző` beosztással, utána a Fejlesztés osztállyal és `300000` fizetéssel. Csak az ő rekordja változzon.
 3. Listázd a miskolci neveket; külön a nem miskolciak nevét és városát. Listázd a Fejlesztés dolgozóit ábécésorrendben, majd az összes nevet és fizetést csökkenő fizetés szerint.
 4. Keresd az `M`-mel kezdődő, illetve az `a`-ra vagy `z`-re végződő neveket. Keress kódot, amely `4`-est, illetve mindhárom `1`, `2`, `4` számjegyet tartalmazza (tetszőleges sorrendben). A vezetéknév itt az első szó: keresd a négybetűseket.
@@ -69,25 +70,33 @@ INSERT INTO dolgozo (kod, nev) VALUES (1173, 'Minta Ilona');
 ### Mintamegoldások és ellenőrzés
 
 ```sql
-CREATE TEMP TABLE datumproba (ertek TEXT);
-INSERT INTO datumproba VALUES
-    ('2015.11.19'), ('11.19.2015'), ('19.11.2015'), ('2015-11-19'), ('11-19-2015');
-SELECT CURRENT_DATE, ertek, date(ertek) FROM datumproba;
+CREATE TABLE datumproba (ertek VARCHAR2(10 CHAR), maszk VARCHAR2(12 CHAR));
+INSERT ALL
+    INTO datumproba VALUES ('2015.11.19', 'FXYYYY.MM.DD')
+    INTO datumproba VALUES ('11.19.2015', 'FXMM.DD.YYYY')
+    INTO datumproba VALUES ('19.11.2015', 'FXDD.MM.YYYY')
+    INTO datumproba VALUES ('2015-11-19', 'FXYYYY-MM-DD')
+    INTO datumproba VALUES ('11-19-2015', 'FXMM-DD-YYYY')
+SELECT 1 FROM dual;
+SELECT CURRENT_DATE, ertek, TO_CHAR(TO_DATE(ertek, maszk), 'YYYY-MM-DD') AS datum
+FROM datumproba;
 
 INSERT INTO dolgozo VALUES
-    (1180, 'Teszt Elek', 'Miskolc', 'Programozó', '2010-05-15', 900000, 'Fejlesztés');
+    (1180, 'Teszt Elek', 'Miskolc', 'Programozó', DATE '2010-05-15', 900000, 'Fejlesztés');
 UPDATE dolgozo SET varos = 'Miskolc', beosztas = 'Elemző' WHERE kod = 1173;
 UPDATE dolgozo SET osztaly = 'Fejlesztés', fizetes = 300000 WHERE kod = 1173;
+COMMIT;
 
 SELECT nev, varos FROM dolgozo WHERE varos <> 'Miskolc';
 SELECT kod, nev FROM dolgozo
-WHERE CAST(kod AS TEXT) LIKE '%1%' AND CAST(kod AS TEXT) LIKE '%2%'
-  AND CAST(kod AS TEXT) LIKE '%4%';
+WHERE TO_CHAR(kod) LIKE '%1%' AND TO_CHAR(kod) LIKE '%2%'
+  AND TO_CHAR(kod) LIKE '%4%';
 SELECT kod, nev FROM dolgozo WHERE instr(nev, ' ') = 5;
 SELECT nev, belepes FROM dolgozo
-WHERE belepes >= '2010-01-01' AND belepes < '2014-01-01';
-SELECT nev, CAST(strftime('%Y', 'now') AS INTEGER) - CAST(strftime('%Y', belepes) AS INTEGER)
-            - (strftime('%m-%d', 'now') < strftime('%m-%d', belepes)) AS teljes_evek
+WHERE belepes >= DATE '2010-01-01' AND belepes < DATE '2014-01-01';
+SELECT nev, EXTRACT(YEAR FROM CURRENT_DATE) - EXTRACT(YEAR FROM belepes)
+            - CASE WHEN TO_CHAR(CURRENT_DATE, 'MMDD') < TO_CHAR(belepes, 'MMDD')
+                   THEN 1 ELSE 0 END AS teljes_evek
 FROM dolgozo WHERE belepes IS NOT NULL;
 SELECT nev, fizetes FROM dolgozo
 WHERE beosztas = 'Programozó'
@@ -102,24 +111,26 @@ WHERE varos IN (SELECT varos FROM varosok WHERE db = (SELECT MAX(db) FROM varoso
 SELECT beosztas, COUNT(DISTINCT varos) FROM dolgozo GROUP BY beosztas;
 ```
 
-A teljes mintában 19 dolgozó van; Minta Ilona kódja `1173`. A három megadott számjegyet tartalmazó kódok: `1142` és `1214`. `varos <> 'Miskolc'` nem sorolja be az ismeretlen lakóhelyet a „nem miskolci” csoportba, mert `NULL` esetén az összehasonlítás eredménye ismeretlen. Az első évszámítás az aktuális UTC-dátumhoz viszonyít.
+A teljes mintában 19 dolgozó van; Minta Ilona kódja `1173`. A három megadott számjegyet tartalmazó kódok: `1142` és `1214`. `varos <> 'Miskolc'` nem sorolja be az ismeretlen lakóhelyet a „nem miskolci” csoportba, mert `NULL` esetén az összehasonlítás eredménye ismeretlen. Az évszámítás a munkamenet időzónája szerinti `CURRENT_DATE` értékhez viszonyít.
 
 <details>
 <summary>További megoldások az 1. feladatsorhoz</summary>
 
-Az osztálytáblára való átállás előtt futtasd ezeket. Az ékezetes ábécésorrendhez a beépített SQLite-rendezés nem teljes magyar nyelvi rendezés.
+Az osztálytáblára való átállás előtt futtasd ezeket. A magyar névsorrendhez az `NLSSORT` rendezési kulcsát használjuk.
 
 ```sql
 SELECT * FROM dolgozo ORDER BY kod;
 SELECT nev FROM dolgozo WHERE varos = 'Miskolc';
-SELECT nev FROM dolgozo WHERE osztaly = 'Fejlesztés' ORDER BY nev;
-SELECT nev, fizetes FROM dolgozo ORDER BY fizetes DESC, kod;
+SELECT nev FROM dolgozo WHERE osztaly = 'Fejlesztés'
+ORDER BY NLSSORT(nev, 'NLS_SORT=HUNGARIAN');
+SELECT nev, fizetes FROM dolgozo ORDER BY fizetes DESC NULLS LAST, kod;
 SELECT nev FROM dolgozo WHERE nev LIKE 'M%';
 SELECT nev FROM dolgozo WHERE nev LIKE '%a' OR nev LIKE '%z';
-SELECT kod, nev FROM dolgozo WHERE CAST(kod AS TEXT) LIKE '%4%';
+SELECT kod, nev FROM dolgozo WHERE TO_CHAR(kod) LIKE '%4%';
 SELECT nev, kod FROM dolgozo WHERE kod BETWEEN 1030 AND 1130;
 SELECT nev FROM dolgozo WHERE varos IS NULL;
-SELECT nev, belepes FROM dolgozo WHERE belepes >= '2013-01-01' AND belepes < '2014-01-01';
+SELECT nev, belepes FROM dolgozo
+WHERE belepes >= DATE '2013-01-01' AND belepes < DATE '2014-01-01';
 SELECT DISTINCT osztaly FROM dolgozo ORDER BY osztaly;
 SELECT nev FROM dolgozo WHERE osztaly = 'Fejlesztés' AND varos = 'Miskolc';
 SELECT nev FROM dolgozo
@@ -137,12 +148,12 @@ GROUP BY osztaly HAVING SUM(fizetes) >= 1000000;
 
 ## 2. Osztályok: szöveges mezőből idegen kulcs
 
-Először listázd az egyedi osztályneveket ábécérendben. Próbáld ki a `CREATE TEMP TABLE osztaly_proba AS SELECT DISTINCT osztaly AS onev FROM dolgozo` alakot, és vizsgáld meg `PRAGMA table_info('osztaly_proba')` segítségével: a másolás nem tesz elsődleges kulcsot az eredményre. A tényleges táblára adj meg kulcsot és `UNIQUE` feltételt, majd cseréld a szöveges mezőt idegen kulcsra. Ezt a lépést csak egyszer futtasd, a projekttáblák létrehozása előtt.
+Először listázd az egyedi osztályneveket ábécérendben. Próbáld ki a `CREATE TABLE osztaly_proba AS SELECT DISTINCT osztaly AS onev FROM dolgozo` alakot. Az **Object Browser** megszorításai között ellenőrizd, hogy a másolatnak nincs elsődleges kulcsa. A tényleges táblára adj meg kulcsot és `UNIQUE` feltételt, majd cseréld a szöveges mezőt idegen kulcsra. Ezt a lépést csak egyszer futtasd, a projekttáblák létrehozása előtt. Az Oracle DDL implicit véglegesítést végez: az oszlop eldobása előtt külön ellenőrizd az adatokat.
 
 ```mermaid
 erDiagram
     osztaly_proba {
-        text onev "ideiglenes másolat, deklarált kulcs nélkül"
+        text onev "próbamásolat, deklarált kulcs nélkül"
     }
     osztaly |o..o{ dolgozo : foglalkoztat
     osztaly {
@@ -154,52 +165,52 @@ erDiagram
         text nev
         text varos
         text beosztas
-        text belepes
+        date belepes
         integer fizetes
         integer okod FK
     }
 ```
 
 ```sql
-BEGIN;
 CREATE TABLE osztaly (
     okod INTEGER PRIMARY KEY,
-    onev TEXT NOT NULL UNIQUE
+    onev VARCHAR2(60 CHAR) NOT NULL UNIQUE
 );
-INSERT INTO osztaly (onev)
-SELECT DISTINCT osztaly FROM dolgozo WHERE osztaly IS NOT NULL ORDER BY osztaly;
-
-ALTER TABLE dolgozo RENAME TO dolgozo_regi;
-CREATE TABLE dolgozo (
-    kod INTEGER PRIMARY KEY,
-    nev TEXT NOT NULL,
-    varos TEXT,
-    beosztas TEXT,
-    belepes TEXT DEFAULT CURRENT_DATE,
-    fizetes INTEGER CHECK (fizetes >= 0),
-    okod INTEGER REFERENCES osztaly(okod)
-);
-INSERT INTO dolgozo (kod, nev, varos, beosztas, belepes, fizetes, okod)
-SELECT d.kod, d.nev, d.varos, d.beosztas, d.belepes, d.fizetes, o.okod
-FROM dolgozo_regi AS d LEFT JOIN osztaly AS o ON d.osztaly = o.onev;
-DROP TABLE dolgozo_regi;
+INSERT INTO osztaly (okod, onev)
+SELECT ROW_NUMBER() OVER (ORDER BY onev), onev
+FROM (SELECT DISTINCT osztaly AS onev FROM dolgozo WHERE osztaly IS NOT NULL);
 COMMIT;
-PRAGMA foreign_key_check;
 
+ALTER TABLE dolgozo ADD (okod INTEGER REFERENCES osztaly(okod));
+UPDATE dolgozo d SET okod = (
+    SELECT o.okod FROM osztaly o WHERE o.onev = d.osztaly
+);
+COMMIT;
+
+SELECT COUNT(*) AS dolgozok FROM dolgozo;
+SELECT d.kod FROM dolgozo d
+LEFT JOIN osztaly o ON o.okod = d.okod
+WHERE d.osztaly IS NOT NULL AND (o.onev IS NULL OR o.onev <> d.osztaly);
+```
+
+Ha 19 a dolgozók száma, és nincs hibás hozzárendelés, futtasd külön:
+
+```sql
+ALTER TABLE dolgozo DROP COLUMN osztaly;
 SELECT o.onev, COUNT(d.kod) AS db, COUNT(DISTINCT d.beosztas) AS munkakorok
-FROM osztaly AS o LEFT JOIN dolgozo AS d USING (okod)
+FROM osztaly o LEFT JOIN dolgozo d ON d.okod = o.okod
 GROUP BY o.okod, o.onev ORDER BY o.onev;
 ```
 
-**Feladat:** kérd le a Terjesztés dolgozóit, a Fejlesztés átlagfizetését, az osztályonkénti létszámot, valamint a különböző beosztások számát. A `LEFT JOIN`-nal üres osztály is megmarad, ha `COUNT(d.kod)`-ot használsz. Ellenőrizd, hogy a költözés után is 19 a dolgozók száma, és az idegenkulcs-ellenőrzés üres eredményt ad.
+**Feladat:** kérd le a Terjesztés dolgozóit, a Fejlesztés átlagfizetését, az osztályonkénti létszámot, valamint a különböző beosztások számát. A `LEFT JOIN` megőrzi az üres osztályokat; a `COUNT(d.kod)` ezekhez `0`-t ad. Az idegen kulcs megakadályozza, hogy nem létező osztálykódot rendelj egy dolgozóhoz.
 
 <details>
 <summary>Az osztályszűrés megoldásai</summary>
 
 ```sql
-SELECT d.nev FROM dolgozo AS d JOIN osztaly AS o USING (okod)
+SELECT d.nev FROM dolgozo d JOIN osztaly o ON o.okod = d.okod
 WHERE o.onev = 'Terjesztés' ORDER BY d.nev;
-SELECT AVG(d.fizetes) FROM dolgozo AS d JOIN osztaly AS o USING (okod)
+SELECT AVG(d.fizetes) FROM dolgozo d JOIN osztaly o ON o.okod = d.okod
 WHERE o.onev = 'Fejlesztés';
 ```
 
@@ -217,8 +228,8 @@ erDiagram
     projekt {
         integer pkod PK
         text pnev
-        text indult
-        text lezarult
+        date indult
+        date lezarult
     }
     resztvesz {
         integer kod PK, FK
@@ -229,9 +240,9 @@ erDiagram
 ```sql
 CREATE TABLE projekt (
     pkod INTEGER PRIMARY KEY,
-    pnev TEXT NOT NULL,
-    indult TEXT NOT NULL,
-    lezarult TEXT,
+    pnev VARCHAR2(100 CHAR) NOT NULL,
+    indult DATE NOT NULL,
+    lezarult DATE,
     CHECK (lezarult >= indult)
 );
 CREATE TABLE resztvesz (
@@ -239,21 +250,35 @@ CREATE TABLE resztvesz (
     pkod INTEGER NOT NULL REFERENCES projekt(pkod),
     PRIMARY KEY (kod, pkod)
 );
-INSERT INTO projekt VALUES
-    (1, 'Háttal a falnak', '2016-03-15', '2016-06-15'),
-    (2, 'Kék fűzfa', '2017-09-01', '2018-03-01'),
-    (3, 'Számító gépek', '2018-10-21', NULL),
-    (4, 'Na bumm!', '2016-06-01', '2019-06-30'),
-    (5, 'Új kezdet', '2017-12-25', NULL);
-INSERT INTO resztvesz VALUES
-    (1016, 1), (1026, 1), (1028, 1), (1039, 1), (1214, 1), (1125, 1),
-    (1142, 2), (1118, 2), (1028, 2), (1016, 2), (1016, 3), (1026, 3), (1151, 3);
+INSERT ALL
+    INTO projekt VALUES (1, 'Háttal a falnak', DATE '2016-03-15', DATE '2016-06-15')
+    INTO projekt VALUES (2, 'Kék fűzfa', DATE '2017-09-01', DATE '2018-03-01')
+    INTO projekt VALUES (3, 'Számító gépek', DATE '2018-10-21', NULL)
+    INTO projekt VALUES (4, 'Na bumm!', DATE '2016-06-01', DATE '2019-06-30')
+    INTO projekt VALUES (5, 'Új kezdet', DATE '2017-12-25', NULL)
+SELECT 1 FROM dual;
+INSERT ALL
+    INTO resztvesz VALUES (1016, 1)
+    INTO resztvesz VALUES (1026, 1)
+    INTO resztvesz VALUES (1028, 1)
+    INTO resztvesz VALUES (1039, 1)
+    INTO resztvesz VALUES (1214, 1)
+    INTO resztvesz VALUES (1125, 1)
+    INTO resztvesz VALUES (1142, 2)
+    INTO resztvesz VALUES (1118, 2)
+    INTO resztvesz VALUES (1028, 2)
+    INTO resztvesz VALUES (1016, 2)
+    INTO resztvesz VALUES (1016, 3)
+    INTO resztvesz VALUES (1026, 3)
+    INTO resztvesz VALUES (1151, 3)
+SELECT 1 FROM dual;
+COMMIT;
 
 SELECT pnev FROM projekt
-WHERE indult < '2019-01-01' AND (lezarult IS NULL OR lezarult >= '2018-01-01')
+WHERE indult < DATE '2019-01-01' AND (lezarult IS NULL OR lezarult >= DATE '2018-01-01')
 ORDER BY pkod;
 SELECT d.nev, COUNT(r.pkod) AS projektek
-FROM dolgozo AS d LEFT JOIN resztvesz AS r USING (kod)
+FROM dolgozo d LEFT JOIN resztvesz r ON r.kod = d.kod
 GROUP BY d.kod, d.nev ORDER BY d.kod;
 ```
 
@@ -263,15 +288,15 @@ GROUP BY d.kod, d.nev ORDER BY d.kod;
 <summary>További projektmegoldások</summary>
 
 ```sql
-SELECT d.nev FROM dolgozo AS d
-JOIN resztvesz USING (kod) JOIN projekt AS p USING (pkod)
+SELECT d.nev FROM dolgozo d
+JOIN resztvesz r ON r.kod = d.kod JOIN projekt p ON p.pkod = r.pkod
 WHERE p.pnev = 'Számító gépek' ORDER BY d.kod;
 
 SELECT d.nev, COUNT(*) AS projektek
-FROM dolgozo AS d JOIN resztvesz USING (kod) GROUP BY d.kod, d.nev;
+FROM dolgozo d JOIN resztvesz r ON r.kod = d.kod GROUP BY d.kod, d.nev;
 
-SELECT DISTINCT p.pnev FROM projekt AS p JOIN resztvesz USING (pkod)
-JOIN dolgozo AS d USING (kod) JOIN osztaly AS o USING (okod)
+SELECT DISTINCT p.pnev FROM projekt p JOIN resztvesz r ON r.pkod = p.pkod
+JOIN dolgozo d ON d.kod = r.kod JOIN osztaly o ON o.okod = d.okod
 WHERE o.onev = 'Terjesztés';
 ```
 
@@ -287,23 +312,23 @@ WHERE o.onev = 'Terjesztés';
 
 ```sql
 SELECT p.pnev, COUNT(CASE WHEN d.beosztas = 'Programozó' THEN 1 END) AS programozok
-FROM projekt AS p
-LEFT JOIN resztvesz AS r USING (pkod)
-LEFT JOIN dolgozo AS d USING (kod)
+FROM projekt p
+LEFT JOIN resztvesz r ON r.pkod = p.pkod
+LEFT JOIN dolgozo d ON d.kod = r.kod
 GROUP BY p.pkod, p.pnev ORDER BY p.pkod;
 
-SELECT p.pnev FROM projekt AS p WHERE NOT EXISTS (
-    SELECT 1 FROM resztvesz AS r JOIN dolgozo AS d USING (kod)
+SELECT p.pnev FROM projekt p WHERE NOT EXISTS (
+    SELECT 1 FROM resztvesz r JOIN dolgozo d ON d.kod = r.kod
     WHERE r.pkod = p.pkod AND d.beosztas = 'Eladó'
 );
 SELECT p.pnev, CASE WHEN EXISTS (
-    SELECT 1 FROM resztvesz AS r JOIN dolgozo AS d USING (kod)
+    SELECT 1 FROM resztvesz r JOIN dolgozo d ON d.kod = r.kod
     WHERE r.pkod = p.pkod AND d.varos = 'Miskolc'
 ) THEN 'Igen' ELSE 'Nem' END AS volt_miskolci
-FROM projekt AS p WHERE indult >= '2017-01-01' AND indult < '2018-01-01'
+FROM projekt p WHERE indult >= DATE '2017-01-01' AND indult < DATE '2018-01-01'
 ORDER BY p.pkod;
 
-SELECT pnev, CAST(julianday(lezarult) - julianday(indult) AS INTEGER) AS eltelt_nap
+SELECT pnev, TRUNC(lezarult) - TRUNC(indult) AS eltelt_nap
 FROM projekt WHERE lezarult IS NOT NULL ORDER BY pkod;
 ```
 
@@ -313,9 +338,9 @@ Az 5 vagy több résztvevős lista csak az 1-es projektet tartalmazza; a 4-es é
 <summary>A létszámszűrés megoldásai</summary>
 
 ```sql
-SELECT p.pnev FROM projekt AS p
-WHERE NOT EXISTS (SELECT 1 FROM resztvesz AS r WHERE r.pkod = p.pkod);
-SELECT p.pnev FROM projekt AS p JOIN resztvesz USING (pkod)
+SELECT p.pnev FROM projekt p
+WHERE NOT EXISTS (SELECT 1 FROM resztvesz r WHERE r.pkod = p.pkod);
+SELECT p.pnev FROM projekt p JOIN resztvesz r ON r.pkod = p.pkod
 GROUP BY p.pkod, p.pnev HAVING COUNT(*) >= 5;
 ```
 
@@ -332,14 +357,19 @@ flowchart LR
 
 ```sql
 CREATE TABLE bersav (
-    kategoria TEXT PRIMARY KEY NOT NULL,
+    kategoria CHAR(1) PRIMARY KEY,
     also INTEGER NOT NULL,
     felso INTEGER NOT NULL,
     CHECK (also <= felso)
 );
-INSERT INTO bersav VALUES
-    ('E', 0, 300000), ('D', 300001, 500000), ('C', 500001, 800000),
-    ('B', 800001, 1200000), ('A', 1200001, 20000000);
+INSERT ALL
+    INTO bersav VALUES ('E', 0, 300000)
+    INTO bersav VALUES ('D', 300001, 500000)
+    INTO bersav VALUES ('C', 500001, 800000)
+    INTO bersav VALUES ('B', 800001, 1200000)
+    INTO bersav VALUES ('A', 1200001, 20000000)
+SELECT 1 FROM dual;
+COMMIT;
 ```
 
 1. Listázd a dolgozók nevét, fizetését és bérsávját. Használj intervallumillesztést; próbáld ki `LEFT JOIN`-nal is, hogy az ismeretlen vagy sávon kívüli fizetés látszódjon.
@@ -350,23 +380,36 @@ INSERT INTO bersav VALUES
 
 ```sql
 SELECT d.nev, d.fizetes, b.kategoria
-FROM dolgozo AS d LEFT JOIN bersav AS b ON d.fizetes BETWEEN b.also AND b.felso;
+FROM dolgozo d LEFT JOIN bersav b ON d.fizetes BETWEEN b.also AND b.felso;
 SELECT d.nev, d.fizetes, b.kategoria
-FROM dolgozo AS d JOIN bersav AS b ON d.fizetes = b.felso
-WHERE EXISTS (SELECT 1 FROM bersav AS kov WHERE kov.also = b.felso + 1);
-SELECT b.kategoria, COUNT(d.kod) AS db FROM bersav AS b
-LEFT JOIN dolgozo AS d ON d.fizetes BETWEEN b.also AND b.felso
+FROM dolgozo d JOIN bersav b ON d.fizetes = b.felso
+WHERE EXISTS (SELECT 1 FROM bersav kov WHERE kov.also = b.felso + 1);
+SELECT b.kategoria, COUNT(d.kod) AS db FROM bersav b
+LEFT JOIN dolgozo d ON d.fizetes BETWEEN b.also AND b.felso
 GROUP BY b.kategoria ORDER BY b.kategoria;
-
-SELECT d.nev, MAX(0, b.also - d.fizetes) AS szukseges_emeles
-FROM dolgozo AS d CROSS JOIN bersav AS b
+SELECT d.nev, GREATEST(0, b.also - d.fizetes) AS szukseges_emeles
+FROM dolgozo d CROSS JOIN bersav b
 WHERE d.beosztas = 'Elnök' AND b.kategoria = 'B';
-BEGIN;
-UPDATE dolgozo SET fizetes = fizetes + 150001 WHERE beosztas = 'Elnök';
-SELECT d.nev, d.fizetes, b.kategoria
-FROM dolgozo AS d JOIN bersav AS b ON d.fizetes BETWEEN b.also AND b.felso
-WHERE d.beosztas = 'Elnök';
-ROLLBACK;
+
+DECLARE
+    PROCEDURE elnok_bere IS
+    BEGIN
+        FOR sor IN (
+            SELECT d.nev, d.fizetes, b.kategoria
+            FROM dolgozo d JOIN bersav b ON d.fizetes BETWEEN b.also AND b.felso
+            WHERE d.beosztas = 'Elnök'
+        ) LOOP
+            DBMS_OUTPUT.PUT_LINE(sor.nev || ': ' || sor.fizetes || ' (' || sor.kategoria || ')');
+        END LOOP;
+    END;
+BEGIN
+    SAVEPOINT berproba;
+    elnok_bere;
+    UPDATE dolgozo SET fizetes = fizetes + 150001 WHERE beosztas = 'Elnök';
+    elnok_bere;
+    ROLLBACK TO berproba;
+END;
+/
 ```
 
 Az elnök `650000` fizetéssel C, `800001` fizetéssel B kategóriás. A `BETWEEN` mindkét határt beleérti; átfedő sávok duplikálnák a dolgozót. Az egy sávon belüli `CHECK` önmagában nem tiltja két különböző sor sávjainak átfedését.
@@ -378,14 +421,14 @@ Az elnök `650000` fizetéssel C, `800001` fizetéssel B kategóriás. A `BETWEE
 SELECT nev, fizetes FROM dolgozo
 WHERE beosztas = 'Programozó' AND fizetes < (SELECT also FROM bersav WHERE kategoria = 'D');
 SELECT o.onev, COUNT(b.kategoria) AS e_savos_dolgozok
-FROM osztaly AS o LEFT JOIN dolgozo AS d USING (okod)
-LEFT JOIN bersav AS b ON d.fizetes BETWEEN b.also AND b.felso AND b.kategoria = 'E'
+FROM osztaly o LEFT JOIN dolgozo d ON d.okod = o.okod
+LEFT JOIN bersav b ON d.fizetes BETWEEN b.also AND b.felso AND b.kategoria = 'E'
 GROUP BY o.okod, o.onev ORDER BY o.onev;
-SELECT DISTINCT o.onev FROM osztaly AS o JOIN dolgozo AS d USING (okod)
-JOIN bersav AS b ON d.fizetes BETWEEN b.also AND b.felso
+SELECT DISTINCT o.onev FROM osztaly o JOIN dolgozo d ON d.okod = o.okod
+JOIN bersav b ON d.fizetes BETWEEN b.also AND b.felso
 WHERE b.kategoria IN ('B', 'C') ORDER BY o.onev;
 ```
 
 </details>
 
-**Eredeti tananyag:** a 2026. november 18-i `sql_commands.docx` öt dolgozós feladatsora (BitMan). **Kiegészítés:** [SQLite: dátum- és időfüggvények](https://www.sqlite.org/lang_datefunc.html), [W3Schools: SQL GROUP BY](https://www.w3schools.com/sql/sql_groupby.asp).
+**Eredeti tananyag:** a 2026. november 18-i `sql_commands.docx` öt dolgozós feladatsora (BitMan). **Kiegészítés:** [Oracle: `TO_DATE`](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/TO_DATE.html), [W3Schools: SQL GROUP BY](https://www.w3schools.com/sql/sql_groupby.asp).

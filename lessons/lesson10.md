@@ -1,6 +1,6 @@
 # 10. gyakorlat – Dekompozíció, denormalizálás és N1NF
 
-**Időtartam:** 90 perc. **Eszköz:** SQLite 3.38+ JSON-támogatással, üres gyakorló adatbázis. A példák egymás után futnak. A végére tudd megindokolni a felbontást, ellenőrizd az adatok visszaállíthatóságát, és mérlegeld, mikor érdemes mégis egy számított vagy beágyazott adatot tárolni.
+**Időtartam:** 90 perc. **Eszköz:** Oracle APEX, SQL Workshop, elkülönített gyakorlóséma. A példák egymás után futnak. A végére tudd megindokolni a felbontást, ellenőrizd az adatok visszaállíthatóságát, és mérlegeld, mikor érdemes mégis egy számított vagy beágyazott adatot tárolni.
 
 | Perc | Tevékenység |
 | --- | --- |
@@ -66,28 +66,29 @@ erDiagram
 
 ## 30–55 perc – SQL-labor: bontás és ellenőrzés
 
-Nyiss egy üres adatbázist SQLite-parancssorban (`sqlite3 lab10.sqlite3`) vagy egy SQLite-kezelő SQL-szerkesztőjében. A blokkokat sorrendben, ugyanazon a kapcsolaton futtasd, és az egyes ellenőrző lekérdezések eredményét külön nézd meg.
+Az APEX-ben válaszd a **SQL Workshop → SQL Scripts** felületet a több utasításból álló blokkokhoz. A blokkokat sorrendben, ugyanabban a sémában futtasd, és az egyes ellenőrző lekérdezések eredményét külön nézd meg.
 
 Először vizsgáld meg a forrást. Az eltérő név ugyanahhoz az azonosítóhoz nem „tisztítható meg” automatikusan `MIN(nev)`-vel: tisztázni kell, melyik a helyes. Állj meg, ha a három ellenőrzés bármelyike sort ad.
 
 ```sql
-PRAGMA foreign_keys = ON;
 CREATE TABLE felvetel_nyers (
     hallgato_id INTEGER NOT NULL,
-    hallgato_nev TEXT NOT NULL,
+    hallgato_nev VARCHAR2(100 CHAR) NOT NULL,
     kurzus_id INTEGER NOT NULL,
-    kurzus_cim TEXT NOT NULL,
+    kurzus_cim VARCHAR2(100 CHAR) NOT NULL,
     oktato_id INTEGER NOT NULL,
-    oktato_nev TEXT NOT NULL,
+    oktato_nev VARCHAR2(100 CHAR) NOT NULL,
     pont INTEGER NOT NULL CHECK (pont BETWEEN 0 AND 100),
     PRIMARY KEY (hallgato_id, kurzus_id)
 );
-INSERT INTO felvetel_nyers VALUES
-    (1, 'Anna', 10, 'SQL', 7, 'Nóra', 70),
-    (1, 'Anna', 20, 'Modellezés', 8, 'Imre', 80),
-    (2, 'Béla', 10, 'SQL', 7, 'Nóra', 90),
-    (3, 'Cili', 20, 'Modellezés', 8, 'Imre', 100),
-    (3, 'Cili', 10, 'SQL', 7, 'Nóra', 80);
+INSERT ALL
+    INTO felvetel_nyers VALUES (1, 'Anna', 10, 'SQL', 7, 'Nóra', 70)
+    INTO felvetel_nyers VALUES (1, 'Anna', 20, 'Modellezés', 8, 'Imre', 80)
+    INTO felvetel_nyers VALUES (2, 'Béla', 10, 'SQL', 7, 'Nóra', 90)
+    INTO felvetel_nyers VALUES (3, 'Cili', 20, 'Modellezés', 8, 'Imre', 100)
+    INTO felvetel_nyers VALUES (3, 'Cili', 10, 'SQL', 7, 'Nóra', 80)
+SELECT 1 FROM dual;
+COMMIT;
 
 SELECT hallgato_id FROM felvetel_nyers GROUP BY hallgato_id
 HAVING COUNT(DISTINCT hallgato_nev) > 1;
@@ -113,11 +114,10 @@ erDiagram
 Készítsd el a szülőtáblákat, majd a felvételeket. A visszaállító nézet a régi lekérdezéseknek adhat átmeneti felületet anélkül, hogy újra eltárolnánk az ismétlődő neveket.
 
 ```sql
-BEGIN;
-CREATE TABLE hallgato (id INTEGER PRIMARY KEY, nev TEXT NOT NULL);
-CREATE TABLE oktato (id INTEGER PRIMARY KEY, nev TEXT NOT NULL);
+CREATE TABLE hallgato (id INTEGER PRIMARY KEY, nev VARCHAR2(100 CHAR) NOT NULL);
+CREATE TABLE oktato (id INTEGER PRIMARY KEY, nev VARCHAR2(100 CHAR) NOT NULL);
 CREATE TABLE kurzus (
-    id INTEGER PRIMARY KEY, cim TEXT NOT NULL,
+    id INTEGER PRIMARY KEY, cim VARCHAR2(100 CHAR) NOT NULL,
     oktato_id INTEGER NOT NULL REFERENCES oktato(id)
 );
 CREATE TABLE felvetel (
@@ -130,21 +130,21 @@ INSERT INTO hallgato SELECT DISTINCT hallgato_id, hallgato_nev FROM felvetel_nye
 INSERT INTO oktato SELECT DISTINCT oktato_id, oktato_nev FROM felvetel_nyers;
 INSERT INTO kurzus SELECT DISTINCT kurzus_id, kurzus_cim, oktato_id FROM felvetel_nyers;
 INSERT INTO felvetel SELECT hallgato_id, kurzus_id, pont FROM felvetel_nyers;
+COMMIT;
+
 CREATE VIEW felvetel_visszaallitva AS
 SELECT h.id AS hallgato_id, h.nev AS hallgato_nev, k.id AS kurzus_id,
        k.cim AS kurzus_cim, o.id AS oktato_id, o.nev AS oktato_nev, f.pont
-FROM felvetel AS f
-JOIN hallgato AS h ON h.id = f.hallgato_id
-JOIN kurzus AS k ON k.id = f.kurzus_id
-JOIN oktato AS o ON o.id = k.oktato_id;
-COMMIT;
+FROM felvetel f
+JOIN hallgato h ON h.id = f.hallgato_id
+JOIN kurzus k ON k.id = f.kurzus_id
+JOIN oktato o ON o.id = k.oktato_id;
 
-SELECT * FROM felvetel_nyers EXCEPT SELECT * FROM felvetel_visszaallitva;
-SELECT * FROM felvetel_visszaallitva EXCEPT SELECT * FROM felvetel_nyers;
-PRAGMA foreign_key_check;
+SELECT * FROM felvetel_nyers MINUS SELECT * FROM felvetel_visszaallitva;
+SELECT * FROM felvetel_visszaallitva MINUS SELECT * FROM felvetel_nyers;
 ```
 
-**Ellenőrzés:** mindkét `EXCEPT` és az idegenkulcs-ellenőrzés üres; a nézetben öt sor van. Egy sima sorszám-összehasonlítással nem vennéd észre, ha egy hiányzó sort egy hibás sor helyettesítene. Az `EXCEPT` halmazművelet; itt az összetett kulcs kizárja a duplikált sorokat. Próbaként tranzakcióban módosítsd egy oktató nevét, kérdezd le a nézetet, majd görgess vissza: egyetlen forrássor módosulna, de minden érintett felvételnél frissülne a megjelenítés.
+**Ellenőrzés:** mindkét `MINUS` üres; a nézetben öt sor van. Egy sima sorszám-összehasonlítással nem vennéd észre, ha egy hiányzó sort egy hibás sor helyettesítene. A `MINUS` halmazművelet; itt az összetett kulcs kizárja a duplikált sorokat. Az idegen kulcsokat az Oracle beszúráskor ellenőrzi. Próbaként egyetlen PL/SQL-blokkban módosítsd egy oktató nevét, kérdezd le a nézetet, majd görgess vissza: egyetlen forrássor módosulna, de minden érintett felvételnél frissülne a megjelenítés.
 
 **Hibás felbontás.** Két külön hallgató két külön kurzust vesz fel, de az oktatójuk azonos. Ha csak `(hallgato, oktato)` és `(kurzus, oktato)` marad, az illesztés nem tudja megkülönböztetni a valódi párokat.
 
@@ -155,13 +155,15 @@ flowchart LR
 
 ```sql
 WITH eredeti(hallgato, kurzus, oktato) AS (
-    VALUES ('Anna', 'SQL', 'Nóra'), ('Béla', 'Modellezés', 'Nóra')
+    SELECT 'Anna', 'SQL', 'Nóra' FROM dual
+    UNION ALL
+    SELECT 'Béla', 'Modellezés', 'Nóra' FROM dual
 ),
 hallgato_oktato AS (SELECT DISTINCT hallgato, oktato FROM eredeti),
 kurzus_oktato AS (SELECT DISTINCT kurzus, oktato FROM eredeti)
 SELECT hallgato, kurzus, oktato
 FROM hallgato_oktato JOIN kurzus_oktato USING (oktato)
-EXCEPT
+MINUS
 SELECT hallgato, kurzus, oktato FROM eredeti
 ORDER BY hallgato;
 ```
@@ -227,23 +229,31 @@ CREATE TABLE kurzus_osszesito (
 );
 INSERT INTO kurzus_osszesito
 SELECT k.id, COUNT(f.hallgato_id)
-FROM kurzus AS k LEFT JOIN felvetel AS f ON f.kurzus_id = k.id
+FROM kurzus k LEFT JOIN felvetel f ON f.kurzus_id = k.id
 GROUP BY k.id;
+COMMIT;
 
-BEGIN;
-INSERT INTO felvetel VALUES (2, 20, 85);
-SELECT letszam FROM kurzus_osszesito WHERE kurzus_id = 20;
-SELECT COUNT(*) FROM felvetel WHERE kurzus_id = 20;
-UPDATE kurzus_osszesito SET letszam = (
-    SELECT COUNT(*) FROM felvetel WHERE kurzus_id = 20
-) WHERE kurzus_id = 20;
-SELECT letszam FROM kurzus_osszesito WHERE kurzus_id = 20;
-ROLLBACK;
+DECLARE
+    tarolt INTEGER;
+    tenyleges INTEGER;
+BEGIN
+    SAVEPOINT proba;
+    INSERT INTO felvetel VALUES (2, 20, 85);
+    SELECT letszam INTO tarolt FROM kurzus_osszesito WHERE kurzus_id = 20;
+    SELECT COUNT(*) INTO tenyleges FROM felvetel WHERE kurzus_id = 20;
+    DBMS_OUTPUT.PUT_LINE('Tárolt: ' || tarolt || ', tényleges: ' || tenyleges);
+
+    UPDATE kurzus_osszesito SET letszam = tenyleges WHERE kurzus_id = 20;
+    SELECT letszam INTO tarolt FROM kurzus_osszesito WHERE kurzus_id = 20;
+    DBMS_OUTPUT.PUT_LINE('Frissített: ' || tarolt);
+    ROLLBACK TO proba;
+END;
+/
 ```
 
-Kurzus `20`: a három ellenőrző érték **2, 3, 3**. A `ROLLBACK` a felvételt és az összesítő frissítését is visszavonja. Gyakorlati döntés: kell-e azonnali frissesség, vagy az összesítés késhet? Az előbbihez a teljes írási útvonalat (beszúrás, törlés, kurzusváltás) kell lefedni.
+Kurzus `20`: a `DBMS_OUTPUT`-ban a tárolt, tényleges és frissített érték rendre **2, 3, 3**. A `ROLLBACK TO proba` a felvételt és az összesítő frissítését is visszavonja. Gyakorlati döntés: kell-e azonnali frissesség, vagy az összesítés késhet? Az előbbihez a teljes írási útvonalat (beszúrás, törlés, kurzusváltás) kell lefedni.
 
-**N1NF / NF² (nem első normálformájú, beágyazott modell):** egy attribútum értéke akár egy belső reláció is lehet. Például egy kurzussor tartalmazhat egy `Felvételek(hallgato_id, pont)` résztáblát. A SQLite JSON-tömbje ezt szemlélteti, de **nem** formális NF²-reláció: a tömb rendezett, az ismétlődés megengedett, és nincs elemenkénti idegenkulcs-szabály.
+**N1NF / NF² (nem első normálformájú, beágyazott modell):** egy attribútum értéke akár egy belső reláció is lehet. Például egy kurzussor tartalmazhat egy `Felvételek(hallgato_id, pont)` résztáblát. Az Oracle-ben a `JSON_TABLE` segítségével bonthatjuk sorokra az ezt szemléltető JSON-tömböt. A tömb **nem** formális NF²-reláció: rendezett, az ismétlődés megengedett, és nincs elemenkénti idegenkulcs-szabály.
 
 ```mermaid
 flowchart LR
@@ -252,15 +262,17 @@ flowchart LR
 
 ```sql
 WITH kurzus_export(id, cim, felvetelek) AS (
-    VALUES
-        (10, 'SQL', '[{"hallgato_id":1,"pont":70},{"hallgato_id":2,"pont":90}]'),
-        (20, 'Modellezés', '[]')
+    SELECT 10, 'SQL', '[{"hallgato_id":1,"pont":70},{"hallgato_id":2,"pont":90}]' FROM dual
+    UNION ALL
+    SELECT 20, 'Modellezés', '[]' FROM dual
 )
-SELECT k.id, k.cim,
-       json_extract(f.value, '$.hallgato_id') AS hallgato_id,
-       json_extract(f.value, '$.pont') AS pont
-FROM kurzus_export AS k LEFT JOIN json_each(k.felvetelek) AS f ON TRUE
-ORDER BY k.id, hallgato_id;
+SELECT k.id, k.cim, f.hallgato_id, f.pont
+FROM kurzus_export k
+LEFT JOIN JSON_TABLE(k.felvetelek, '$[*]' COLUMNS (
+    hallgato_id NUMBER PATH '$.hallgato_id',
+    pont NUMBER PATH '$.pont'
+)) f ON 1 = 1
+ORDER BY k.id, f.hallgato_id;
 ```
 
 A `LEFT JOIN` az üres tömbű kurzust is kiírja, `NULL` hallgatóval és ponttal. Cseréld belső illesztésre, majd add meg ugyanazt a hallgatót kétszer a tömbben. Mi változik? **Döntési feladat:** írjatok egy érvet a normalizált törzsadat és egyet a JSON-os export mellett.
@@ -278,4 +290,4 @@ Belső illesztésnél a 20-as kurzus eltűnik. A megismételt tömbelem egy tov�
 2. Miből látszik, hogy a tárolt létszám elavult? Mitől lesz a frissítése megbízható?
 3. Hol tárolnád a kurzusfelvételeket, ha kell egyediség, idegen kulcs és gyakori keresés hallgató szerint? Mikor választanál inkább JSON-os megjelenítést?
 
-**Internetes források:** [University of Virginia – 3NF, BCNF és a felbontás tulajdonságai](https://www.cs.virginia.edu/~up3f/cs4750/slides/4750meet10-11-3NF-BCNF.pdf), [National University of Singapore – beágyazott relációk](https://www.comp.nus.edu.sg/~lingtw/cs4221/nested.relation.pdf), [SQLite – JSON-függvények és `json_each`](https://www.sqlite.org/json1.html), [W3Schools – SQLite INNER JOIN](https://www.w3schools.com/sqlite/sqlite_join_inner.asp).
+**Internetes források:** [University of Virginia – 3NF, BCNF és a felbontás tulajdonságai](https://www.cs.virginia.edu/~up3f/cs4750/slides/4750meet10-11-3NF-BCNF.pdf), [National University of Singapore – beágyazott relációk](https://www.comp.nus.edu.sg/~lingtw/cs4221/nested.relation.pdf), [Oracle – `JSON_TABLE`](https://docs.oracle.com/en/database/oracle/oracle-database/19/adjsn/function-JSON_TABLE.html).

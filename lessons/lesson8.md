@@ -3,85 +3,91 @@
 **Dátum:** 2026. november 18.  
 **Tartomány:** az E5 diasor 66–136. diája. A gyakorlat az `UPDATE`-tel indul, és a belső illesztés `ON` feltételéig jut.
 
-Az alábbi minták SQLite-ban futnak; az eredeti E5 diasor Oracle-szintaxisához képest fontos különbségeket külön jelezzük. Az órai dolgozós feladatsorokhoz külön, önálló [SQL-munkafüzet](sql-munkafuzet.md) tartozik.
+Az alábbi minták Oracle Database 19c szintaxisát használják az APEX **SQL Workshop** felületén. Az órai dolgozós feladatsorokhoz külön, önálló [SQL-munkafüzet](sql-munkafuzet.md) tartozik; annak betöltése itt nem előfeltétel.
 
-| Feladat | Oracle a diasorban | SQLite a jegyzetben |
-| --- | --- | --- |
-| Aktuális dátum vagy idő | `SYSDATE` – dátum és idő | `CURRENT_DATE` – UTC-dátum; időhöz `CURRENT_TIMESTAMP` |
-| Szövegből dátum | `TO_DATE('2018.03.15', 'YYYY.MM.DD')` | Használj ISO-szöveget: `'2018-03-15'`. A `date()` nem értelmez tetszőleges formátummaszkot. |
-| Tábla nélküli függvénypróba | `SELECT ABS(-15) FROM DUAL` | `SELECT ABS(-15)` |
-| Hiányzó érték pótlása az eredményben | `NVL(x, 0)`, két ághoz `NVL2(x, 'van', 'nincs')` | `COALESCE(x, 0)`, illetve `CASE WHEN x IS NOT NULL THEN 'van' ELSE 'nincs' END` |
-| Halmazkülönbség | `MINUS` | `EXCEPT` |
+| Feladat | Oracle SQL |
+| --- | --- |
+| Aktuális dátum és idő | `SYSDATE` a szerver órája szerint, `CURRENT_DATE` a munkamenet időzónája szerint; mindkettő `DATE` típusú. |
+| Dátum megadása | `DATE '2018-03-15'` vagy szövegből `TO_DATE('2018.03.15', 'YYYY.MM.DD')`. |
+| Függvénypróba saját tábla nélkül | `SELECT ABS(-15) FROM DUAL` |
+| Hiányzó érték pótlása az eredményben | `NVL(x, 0)` vagy `COALESCE(x, 0)`; két ághoz `NVL2(x, 'van', 'nincs')` vagy `CASE`. |
+| Halmazkülönbség | `MINUS` (a 9. gyakorlatban). |
 
 ## 1. Mintaadatok a 8–9. gyakorlathoz
+
+A betöltő blokkot egyszer futtasd a **SQL Scripts** felületen, olyan gyakorlósémában, ahol nincs `EMBER` vagy `AUTO` nevű objektum. Ne használd fel és ne töröld a korábbi gyakorlat eltérő szerkezetű `auto` tábláját. A 9. gyakorlathoz ugyanazt a sémát válaszd, és őrizd meg az itt véglegesített mintaadatokat.
 
 ```mermaid
 erDiagram
     ember |o..o{ ember : mentor
     ember |o..o{ auto : tulajdonos
     ember {
-        integer id PK
-        text nev
-        integer szuletesi_ev
-        integer fizetes
-        text varos
-        integer mentor_id FK
+        number id PK
+        varchar2 nev
+        number szuletesi_ev
+        number fizetes
+        varchar2 varos
+        number mentor_id FK
     }
     auto {
-        text rendszam PK
-        text tipus
-        text szin
-        integer ar
-        text uzembe_helyezes
-        integer tulaj_id FK
+        varchar2 rendszam PK
+        varchar2 tipus
+        varchar2 szin
+        number ar
+        date uzembe_helyezes
+        number tulaj_id FK
     }
 ```
 
 ```sql
-PRAGMA foreign_keys = ON;
 CREATE TABLE ember (
-    id INTEGER PRIMARY KEY,
-    nev TEXT NOT NULL,
-    szuletesi_ev INTEGER,
-    fizetes INTEGER,
-    varos TEXT,
-    mentor_id INTEGER REFERENCES ember(id)
+    id NUMBER(10) PRIMARY KEY,
+    nev VARCHAR2(100 CHAR) NOT NULL,
+    szuletesi_ev NUMBER(4),
+    fizetes NUMBER(10),
+    varos VARCHAR2(100 CHAR),
+    mentor_id NUMBER(10) REFERENCES ember(id)
 );
 CREATE TABLE auto (
-    rendszam TEXT PRIMARY KEY NOT NULL,
-    tipus TEXT NOT NULL,
-    szin TEXT,
-    ar INTEGER,
-    uzembe_helyezes TEXT,
-    tulaj_id INTEGER REFERENCES ember(id)
+    rendszam VARCHAR2(20 CHAR) PRIMARY KEY,
+    tipus VARCHAR2(100 CHAR) NOT NULL,
+    szin VARCHAR2(30 CHAR),
+    ar NUMBER,
+    uzembe_helyezes DATE,
+    tulaj_id NUMBER(10) REFERENCES ember(id)
 );
-INSERT INTO ember VALUES
-    (1, 'Anna', 1978, 600, 'Eger', NULL),
-    (2, 'Béla', 1980, NULL, 'Miskolc', 1),
-    (3, 'Csilla', 1992, 500, NULL, 1);
-INSERT INTO auto VALUES
-    ('ABC-111', 'Astra', 'kék', 800, '2019-03-15', 1),
-    ('ABC-222', 'Corsa', 'piros', 1200, '2017-11-29', 1),
-    ('XYZ-333', 'Leon', NULL, 2000, '2020-06-15', 2),
-    ('XYZ-444', 'Astra', 'kék', 1500, '2021-12-06', NULL);
+INSERT INTO ember VALUES (1, 'Anna', 1978, 600, 'Eger', NULL);
+INSERT INTO ember VALUES (2, 'Béla', 1980, NULL, 'Miskolc', 1);
+INSERT INTO ember VALUES (3, 'Csilla', 1992, 500, NULL, 1);
+INSERT INTO auto VALUES ('ABC-111', 'Astra', 'kék', 800, DATE '2019-03-15', 1);
+INSERT INTO auto VALUES ('ABC-222', 'Corsa', 'piros', 1200, DATE '2017-11-29', 1);
+INSERT INTO auto VALUES ('XYZ-333', 'Leon', NULL, 2000, DATE '2020-06-15', 2);
+INSERT INTO auto VALUES ('XYZ-444', 'Astra', 'kék', 1500, DATE '2021-12-06', NULL);
+COMMIT;
 ```
 
-Futtasd új gyakorló adatbázisban, ne a korábbi `auto` táblán. A 9. gyakorlathoz őrizd meg a mintaadatokat.
+**Ellenőrzés:** 3 ember és 4 autó legyen. Annát a rá hivatkozó mentoráltak előtt szúrjuk be.
 
 ## 2. DML, dátum és `NULL` (66–70. dia)
 
-Módosítás előtt ugyanazzal a `WHERE` feltétellel egy `SELECT`-tel nézd meg az érintett sorokat. Dátumszámításra Oracle-ben például `ADD_MONTHS(dátum, 1)`, SQLite-ban `date(dátum, '+1 month')` használható; hónapvégi esetekben eltérhet a két rendszer eredménye. `NULL`-ra `IS NULL` vagy `IS NOT NULL` feltételt használj, ne `= NULL`-t.
+Módosítás előtt ugyanazzal a `WHERE` feltétellel egy `SELECT`-tel nézd meg az érintett sorokat. Az `ADD_MONTHS(dátum, 1)` egy hónapot ad hozzá; ha a kiinduló nap hónapvége, vagy a célhónapban nincs ilyen sorszámú nap, a célhónap utolsó napját adja. A hónapokat a munkamenet `NLS_CALENDAR` beállítása határozza meg; itt a Gergely-naptárat feltételezzük. `NULL`-ra `IS NULL` vagy `IS NOT NULL` feltételt használj, ne `= NULL`-t.
+
+Ehhez a blokkhoz a **SQL Commands** tranzakciós módját használd: kapcsold ki az **Autocommit** opciót, majd az utasításokat egyenként, sorrendben, ugyanabban a munkamenetben futtasd. Ne legyen közöttük DDL vagy `COMMIT`. Ha nem elérhető a tranzakciós mód, hagyd ki a módosítási próbát.
 
 ```sql
-BEGIN;
+SELECT rendszam, TO_CHAR(uzembe_helyezes, 'YYYY-MM-DD') AS uzembe_helyezes
+FROM auto WHERE rendszam = 'ABC-111';
 UPDATE auto
-SET uzembe_helyezes = date(uzembe_helyezes, '+1 month')
+SET uzembe_helyezes = ADD_MONTHS(uzembe_helyezes, 1)
 WHERE rendszam = 'ABC-111';
-SELECT rendszam, uzembe_helyezes FROM auto WHERE rendszam = 'ABC-111';
+SELECT rendszam, TO_CHAR(uzembe_helyezes, 'YYYY-MM-DD') AS uzembe_helyezes
+FROM auto WHERE rendszam = 'ABC-111';
 ROLLBACK;
+SELECT rendszam, TO_CHAR(uzembe_helyezes, 'YYYY-MM-DD') AS uzembe_helyezes
+FROM auto WHERE rendszam = 'ABC-111';
 ```
 
-`DELETE` feltétel nélkül az összes sort törli; Oracle-ben a `TRUNCATE TABLE` szintén üríti a táblát, de DDL és nem görgethető vissza a fenti mintával. SQLite-ban nincs `TRUNCATE TABLE`.
+**Ellenőrzés:** a dátum először `2019-03-15`, módosítás után `2019-04-15`, a `ROLLBACK` után újra `2019-03-15`. A `DELETE` feltétel nélkül az összes sort törli; a `TRUNCATE TABLE` szintén üríti a táblát, de DDL, így `ROLLBACK`-kal nem vonható vissza. Egyiket se futtasd a közös mintán.
 
 ## 3. Szűrés, függvények és összesítés (73–118. dia)
 
@@ -101,25 +107,25 @@ SELECT nev, COALESCE(fizetes, 0) AS megjelenitett_fizetes
 FROM ember ORDER BY id;
 ```
 
-`%` tetszőleges hosszúságú, `_` egyetlen karakterre illeszkedik. A `WHERE` a sorokat szűri, a `HAVING` a csoportokat. A `COUNT(*)` minden sort számol, a `COUNT(szin)` csak a nem `NULL` színeket. Az Oracle `NVL` egyszerű helyettesítéséhez használható a `COALESCE`, az `NVL2` két ágát SQLite-ban `CASE`-szel lehet kifejezni.
+`%` tetszőleges hosszúságú, `_` egyetlen karakterre illeszkedik. A `WHERE` a sorokat szűri, a `HAVING` a csoportokat. A `COUNT(*)` minden sort számol, a `COUNT(szin)` csak a nem `NULL` színeket. Az `NVL` helyett több lehetséges értékből a `COALESCE` az első nem `NULL` értéket adja. Az `NVL2` két ága `CASE`-szel is kifejezhető.
 
 ### Kifejezések és további feltételek
 
 | Feladat | SQL-eszköz |
 | --- | --- |
 | Több alternatíva, intervallum, feltételek összefűzése | `IN`, mindkét végén zárt `BETWEEN`, `NOT`, `AND`, `OR`; vegyes feltételeknél használj zárójelet. |
-| Szöveg módosítása és vizsgálata | `LOWER`, `UPPER`, `LENGTH`, `TRIM`, `REPLACE`, `SUBSTR`; szövegek összefűzése például `||`-lal. A SQLite beépített betűméret-kezelése nem minden Unicode-karakterre teljes. |
+| Szöveg módosítása és vizsgálata | `LOWER`, `UPPER`, `LENGTH`, `TRIM`, `REPLACE`, `SUBSTR`; szövegek összefűzése például `||`-lal. |
 | Számtani és összesítő függvények | `ROUND`, `ABS`, `COUNT`, `SUM`, `AVG`, `MIN`, `MAX`; a `COUNT(DISTINCT x)` különböző, ismert értékeket számol. |
 | Az eredmény sorrendje | `ORDER BY oszlop ASC/DESC`; egyenlő értékekhez adj másodlagos kulcsot, ha stabil sorrend kell. |
 | Összetett szűrés `NULL` mellett | Az összehasonlítás eredménye `TRUE`, `FALSE` vagy `UNKNOWN` lehet. A `WHERE` csak igaz eredményt enged át. `NOT (szin = 'kék')` ezért a hiányzó színt nem találja meg. |
 
-Oracle-ben táblától független függvénypróbához a diasor `FROM DUAL` alakot használ; SQLite-ban elég a `SELECT ROUND(3.14159, 2), UPPER('abc');`. A `COALESCE(fizetes, 0)` megjelenítéskor ad nullát, az adatbázisban nem ír át semmit. Az `AVG(fizetes)` és az `AVG(COALESCE(fizetes, 0))` nem ugyanaz.
+Függvénypróbához használd az egysoros `DUAL` táblát: `SELECT ROUND(3.14159, 2), UPPER('abc') FROM DUAL;`. A `COALESCE(fizetes, 0)` megjelenítéskor ad 0-t a hiányzó fizetés helyett, az adatbázisban nem ír át semmit. Az `AVG(fizetes)` és az `AVG(COALESCE(fizetes, 0))` nem ugyanaz.
 
-Az Oracle `INITCAP` szavanként formázza a kezdőbetűket, az `LTRIM` és `RTRIM` a megfelelő szélen vág, a `TO_CHAR`, `TO_DATE`, `TO_NUMBER` formáz vagy konvertál. SQLite-ban a `CAST`, `date` és `strftime` szolgálhat hasonló célra; a konverziós szabályok nem azonosak. A diasorbeli `SQRT` és `POWER` SQLite-ban csak matematikai függvényekkel fordított változatban érhető el.
+Az `INITCAP` szavanként formázza a kezdőbetűket, az `LTRIM` és `RTRIM` a megfelelő szélen vág, a `TO_CHAR`, `TO_DATE`, `TO_NUMBER` formáz vagy konvertál. A `SQRT` négyzetgyököt számol, a `POWER` hatványra emel.
 
 Az utasítás szintaktikai sorrendje: `SELECT`, `FROM`, `WHERE`, `GROUP BY`, `HAVING`, `ORDER BY`. A bemeneti sorokat a `FROM` és az illesztés adja, a `WHERE` előszűr, utána történik a csoportképzés és a `HAVING` szűrés, majd az eredményoszlopok előállítása, a `DISTINCT` és a rendezés. Az aggregálatlan kiválasztott oszlopokat tedd a `GROUP BY`-ba, ha azok csoportonkénti értékére van szükség. `GROUP BY` nélkül is lehet egyetlen összesített csoport és azon `HAVING` (például `SELECT COUNT(*) FROM auto HAVING COUNT(*) > 0`).
 
-`NULL` nem nulla és nem üres szöveg. A `NULL + 500` továbbra is `NULL`; a `DISTINCT` ugyanakkor egyetlen hiányzó értéket ad, a `GROUP BY` pedig egy közös csoportba teszi az adott kulcs hiányzó értékeit. A háromértékű logikában `NOT UNKNOWN = UNKNOWN`, `FALSE AND UNKNOWN = FALSE`, `TRUE OR UNKNOWN = TRUE`; a többi `UNKNOWN`-os `AND`/`OR` eset eredménye ismeretlen, kivéve az említett két eset szimmetrikus párját.
+`NULL` hiányzó érték, nem 0. Az Oracle az üres karakterláncot (`''`) is `NULL`-ként kezeli. A `NULL + 500` továbbra is `NULL`; a `DISTINCT` egyetlen oszlopban csak egyszer adja vissza a hiányzó értéket, a `GROUP BY` pedig egy közös csoportba teszi az adott kulcs hiányzó értékeit. A háromértékű logikában `NOT UNKNOWN = UNKNOWN`, `FALSE AND UNKNOWN = FALSE`, `TRUE OR UNKNOWN = TRUE`; a többi `UNKNOWN`-os `AND`/`OR` eset eredménye ismeretlen, kivéve az említett két eset szimmetrikus párját.
 
 **Próba:** szűrj a születési évekre 1975 és 1980 között; számold meg típusonként az autókat; sorold az autókat csökkenő ár, egyezésnél rendszám szerint. Külön kérd le az ismert, de nem kék és az ismeretlen színeket.
 
@@ -129,7 +135,7 @@ Az utasítás szintaktikai sorrendje: `SELECT`, `FROM`, `WHERE`, `GROUP BY`, `HA
 
 ```sql
 SELECT a.rendszam, e.nev
-FROM auto AS a INNER JOIN ember AS e ON a.tulaj_id = e.id
+FROM auto a INNER JOIN ember e ON a.tulaj_id = e.id
 ORDER BY a.rendszam;
 ```
 
@@ -137,4 +143,4 @@ ORDER BY a.rendszam;
 
 `NATURAL JOIN` automatikusan **minden** azonos nevű oszlop szerint illeszt, akár olyan oszlop szerint is, amelyet nem kapcsolókulcsnak szántunk. A fenti `auto` és `ember` sémában nincs közös oszlopnév, így itt `NATURAL JOIN` keresztszorzatot adna. Hasonlítsd össze a két eredményt.
 
-**Eredeti tananyag:** `20_AB1Lev_E5_SQL.pdf` (BitMan, 66–136. dia), `SQL_parancsok_66_diától.sql`, az órai haladásjegyzetek. **További olvasás:** [W3Schools: SQL GROUP BY](https://www.w3schools.com/sql/sql_groupby.asp), [SQLite: SELECT](https://sqlite.org/lang_select.html), [Oracle: ADD_MONTHS](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/ADD_MONTHS.html).
+**Eredeti tananyag:** `20_AB1Lev_E5_SQL.pdf` (BitMan, 66–136. dia), `SQL_parancsok_66_diától.sql`, az órai haladásjegyzetek. **További olvasás:** [Oracle 19c: SELECT](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html), [Oracle 19c: ADD_MONTHS](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/ADD_MONTHS.html), [APEX SQL Commands](https://docs.oracle.com/en/database/oracle/apex/24.2/aeutl/using-command-editor.html).

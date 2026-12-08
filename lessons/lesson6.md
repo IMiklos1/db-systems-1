@@ -14,15 +14,15 @@ Relációt háromféleképp is megadhatunk: `Autó(rsz, típus, szín)` sémáva
 | Kiterjesztés `ε_kif→név(R)` | Minden eredeti oszlop mellé új, soronként számított attribútum. Számított projekcióban csak a felsorolt oszlopok maradnak. | `SELECT R.*, kif AS név ...` |
 | Aggregáció `γ_{összesítés}(R)` | Egy összesítő sor a bemenetről: `SUM`, `AVG`, `COUNT`, `MAX`, `MIN`. | `SELECT SUM(ar), COUNT(*) ...` |
 | Csoportosítás `γ_{kulcs; összesítés}(R)` | Csoportkulcsonként egy összesítő sor. | `GROUP BY`; csoportszűréshez `HAVING`. |
-| Átnevezés `ρ(R)` | A reláció vagy attribútum neve változik, az értékek nem. | Oszlop- vagy táblaalias `AS`, névvel ellátott részlekérdezéshez `WITH`. |
+| Átnevezés `ρ(R)` | A reláció vagy attribútum neve változik, az értékek nem. | Az oszlopalias előtt lehet `AS`; a táblaalias elé Oracle-ben nem kerül `AS` (`FROM auto a`). Névvel ellátott részlekérdezéshez `WITH`. |
 | Szorzat `R × S` | Minden sorpár, `|R|·|S|` sor; névütközésnél minősíts vagy nevezz át. | `CROSS JOIN` |
 | Théta-illesztés `R ⋈_f S` | `σ_f(R × S)`, tetszőleges feltétellel (az egyenlőség is megengedett). | `JOIN ... ON feltétel` |
 | Equijoin | Egy vagy több megjelölt mező egyenlősége. `ON` mellett mindkét oszlop választható; `USING` az azonos nevű illesztőoszlopot egyszer adja. | `JOIN ... ON R.id = S.id` vagy `JOIN ... USING (id)` |
 | Természetes illesztés `R ⋈ S` | Egyenlőség **minden** azonos nevű attribútumon; a közös oszlopok egyszer jelennek meg. | `NATURAL JOIN`; közös név nélkül a szorzattal egyezik meg. |
 | Félillesztés `R ⋉_f S` | Csak `R` sorai, amelyeknek van párjuk `S`-ben; több találat sem többszöröz. | `WHERE EXISTS (...)` |
 | Ellenillesztés `R ▷_f S` | Csak `R` sorai, amelyeknek nincs párjuk `S`-ben. Mindkét félműveletnek lehet jobb oldali változata is. | `WHERE NOT EXISTS (...)` |
-| Külső illesztés `⟕`, `⟖`, `⟗` | Illeszkedő párok és rendre a bal, jobb vagy mindkét oldal pár nélküli sorai; a hiányzó mezők `NULL`-ok. | `LEFT`, `RIGHT`, `FULL OUTER JOIN`; jobb és teljes SQLite-ban 3.39-től. |
-| Unió `∪`, metszet `∩`, különbség `−` | Az egyikben vagy másikban; mindkettőben; illetve csak az elsőben található sorok. | `UNION`, `INTERSECT`, `EXCEPT`. |
+| Külső illesztés `⟕`, `⟖`, `⟗` | Illeszkedő párok és rendre a bal, jobb vagy mindkét oldal pár nélküli sorai; a hiányzó mezők `NULL`-ok. | `LEFT OUTER JOIN`, `RIGHT OUTER JOIN`, `FULL OUTER JOIN`. |
+| Unió `∪`, metszet `∩`, különbség `−` | Az egyikben vagy másikban; mindkettőben; illetve csak az elsőben található sorok. | `UNION`, `INTERSECT`, `MINUS`. |
 | Osztás `R(X,Y) ÷ S(Y)` | Azok az `X` értékek, amelyek **minden** `S`-beli `Y` értékkel párt alkotnak `R`-ben. | Két egymásba ágyazott `NOT EXISTS`. |
 
 Az unióhoz, metszethez és különbséghez kompatibilis sémák kellenek; SQL-ben ugyanannyi oszlop megfelelő sorrendben és összeillő jelentéssel/típussal. Az osztásnál az osztó sémája a bemenet `Y` részének felel meg, nem kell a teljes osztandóéval egyeznie. Képlettel: `π_X(R) − π_X((π_X(R) × S) − R)` a megfelelő oszlopsorrenddel. Üres `S` esetén az eredmény `π_X(R)`. Az algebrai csoportok: redukálás (szelekció, projekció), kombinálás (szorzat, illesztés), halmazműveletek és egyéb műveletek (átnevezés, kiterjesztés, összesítés).
@@ -91,17 +91,27 @@ flowchart LR
 - **Metszet és különbség:** `Futók={Béla/1,Jenő/2,Anna/3}`, `Síelők={Géza/4,Jenő/2,Béla/1}`. A mindkettőt űzők `{Béla/1,Jenő/2}`; futó, de nem síelő `{Anna/3}`; a fordított különbség `{Géza/4}`.
 - **Osztás:** `Sportol(név,sport)` adatai név szerint: Béla (`foci,bringa`), Géza (`bringa`), Jenő (`foci,bringa`), Zoli (`futás,foci`). Ha `Kötelező(sport)={foci,bringa}`, `Sportol ÷ Kötelező` → `{Béla,Jenő}`. Zolinak van plusz sportja, de nincs bringája; ettől még nem felel meg. Az SQL megoldás azoknál a neveknél igaz, amelyeknél **nincs olyan kötelező sport, amelyhez nincs megfelelő sportolói sor**.
 
+Ez az önálló lekérdezés az APEX **SQL Workshop → SQL Commands** felületén futtatható; a mintaadatokat a `WITH` adja meg, nem kell táblát létrehozni.
+
 ```sql
-WITH sportol(nev, sport) AS (
-    VALUES ('Béla','foci'), ('Béla','bringa'), ('Géza','bringa'),
-           ('Jenő','foci'), ('Jenő','bringa'), ('Zoli','futás'), ('Zoli','foci')
-), kotelezo(sport) AS (VALUES ('foci'), ('bringa'))
+WITH sportol (nev, sport) AS (
+    SELECT 'Béla', 'foci'   FROM dual UNION ALL
+    SELECT 'Béla', 'bringa' FROM dual UNION ALL
+    SELECT 'Géza', 'bringa' FROM dual UNION ALL
+    SELECT 'Jenő', 'foci'   FROM dual UNION ALL
+    SELECT 'Jenő', 'bringa' FROM dual UNION ALL
+    SELECT 'Zoli', 'futás'  FROM dual UNION ALL
+    SELECT 'Zoli', 'foci'   FROM dual
+), kotelezo (sport) AS (
+    SELECT 'foci'   FROM dual UNION ALL
+    SELECT 'bringa' FROM dual
+)
 SELECT DISTINCT c.nev
-FROM sportol AS c
+FROM sportol c
 WHERE NOT EXISTS (
-    SELECT 1 FROM kotelezo AS k
+    SELECT 1 FROM kotelezo k
     WHERE NOT EXISTS (
-        SELECT 1 FROM sportol AS s WHERE s.nev = c.nev AND s.sport = k.sport
+        SELECT 1 FROM sportol s WHERE s.nev = c.nev AND s.sport = k.sport
     )
 )
 ORDER BY c.nev;
@@ -163,52 +173,61 @@ erDiagram
 
 Próbaadatok: `Termék`: `(11,bikini,2000,női fürdőruha)`, `(12,sapka,800,uniszex)`, `(13,kabát,4000,téli)`. `Raktár`: `(A,11,30),(A,12,75),(B,11,10),(B,13,5)`. Ellenőrzés A–I sorrendben: `{11}`, `{A}`, `{A,B}`, `6800/3 Ft`, `40`, `80 000 Ft`, `2`, `45`, `{A}` (A értéke `120 000`, B értéke `40 000`). Ha üres készletnél SQL-ben 0 a kívánt összeg, `COALESCE(SUM(...),0)` használható.
 
-## AUTO: futtatható SQLite-gyakorlat
+## AUTO: futtatható Oracle SQL-gyakorlat
 
-Az ISO-formátumú dátum itt szöveg. A `klima` értéke `1`, `0` vagy kezdetben ismeretlen (`NULL`). Az azonosító az elsődleges kulcs; a rendszám ismétlődhet. A forrás Oracle-típusokat és SQLite-kliensparancsokat kever: SQLite-ban az alábbi változatot futtasd, Oracle-ben például `DATE '2018-10-05'` dátumliterál vagy megfelelő `TO_DATE` szükséges az egyértelmű konverzióhoz.
+Az alábbi blokk Oracle Database 19c-kompatibilis. Az APEX **SQL Workshop → SQL Scripts** felületén futtasd egyben, vagy az **SQL Commands** felületén utasításonként, a megadott sorrendben. Olyan gyakorlósémát használj, amelyben az `AUTO` név még szabad.
+
+Az `uzhelyD` típusa `DATE`; a `DATE '2018-10-05'` literál nem függ a munkamenet dátumformátumától, de a megjelenített dátumformátum eltérhet. A `klima` értéke `1`, `0` vagy kezdetben ismeretlen (`NULL`). Az azonosító az elsődleges kulcs; a rendszám ismétlődhet.
 
 ```mermaid
 erDiagram
     auto {
         integer auto_id PK
-        text rendszam
-        text marka
-        text tipus
-        text uzhelyD
-        integer klima "0, 1 vagy NULL"
+        varchar2 rendszam
+        varchar2 marka
+        varchar2 tipus
+        date uzhelyD
+        number klima "0, 1 vagy NULL"
         integer ar
-        text kategoria "ALTER TABLE után"
+        varchar2 kategoria "ALTER TABLE után"
     }
 ```
 
 ```sql
 CREATE TABLE auto (
-    auto_id INTEGER PRIMARY KEY,
-    rendszam TEXT NOT NULL,
-    marka TEXT NOT NULL,
-    tipus TEXT NOT NULL,
-    uzhelyD TEXT,
-    klima INTEGER CHECK (klima IN (0, 1)),
-    ar INTEGER
+    auto_id NUMBER(38, 0) PRIMARY KEY,
+    rendszam VARCHAR2(20 CHAR) NOT NULL,
+    marka VARCHAR2(50 CHAR) NOT NULL,
+    tipus VARCHAR2(50 CHAR) NOT NULL,
+    uzhelyD DATE,
+    klima NUMBER CHECK (klima IN (0, 1)),
+    ar NUMBER(38, 0)
 );
 
-INSERT INTO auto (auto_id, rendszam, marka, tipus, uzhelyD, klima, ar) VALUES
-    (1, 'ABC-321', 'Opel', 'Astra', '2019-03-15', 1, 500),
-    (2, 'BCD-582', 'Opel', 'Corsa', '2017-11-29', NULL, 800),
-    (3, 'CGT-616', 'Opel', 'Corsa', '2007-11-13', 0, 850),
-    (5, 'CGT-616', 'Opel', 'Corsa', '2014-07-11', 1, 1000),
-    (6, 'NFA-236', 'Seat', 'Leon', '2020-06-15', 0, 2000),
-    (7, 'RTH-114', 'Opel', 'Astra', '2021-12-06', 1, 1500);
+INSERT ALL
+    INTO auto (auto_id, rendszam, marka, tipus, uzhelyD, klima, ar)
+        VALUES (1, 'ABC-321', 'Opel', 'Astra', DATE '2019-03-15', 1, 500)
+    INTO auto (auto_id, rendszam, marka, tipus, uzhelyD, klima, ar)
+        VALUES (2, 'BCD-582', 'Opel', 'Corsa', DATE '2017-11-29', NULL, 800)
+    INTO auto (auto_id, rendszam, marka, tipus, uzhelyD, klima, ar)
+        VALUES (3, 'CGT-616', 'Opel', 'Corsa', DATE '2007-11-13', 0, 850)
+    INTO auto (auto_id, rendszam, marka, tipus, uzhelyD, klima, ar)
+        VALUES (5, 'CGT-616', 'Opel', 'Corsa', DATE '2014-07-11', 1, 1000)
+    INTO auto (auto_id, rendszam, marka, tipus, uzhelyD, klima, ar)
+        VALUES (6, 'NFA-236', 'Seat', 'Leon', DATE '2020-06-15', 0, 2000)
+    INTO auto (auto_id, rendszam, marka, tipus, uzhelyD, klima, ar)
+        VALUES (7, 'RTH-114', 'Opel', 'Astra', DATE '2021-12-06', 1, 1500)
+SELECT 1 FROM dual;
 INSERT INTO auto (auto_id, rendszam, marka, tipus)
 VALUES (4, 'BER-616', 'Opel', 'Corsa');
 
 SELECT * FROM auto ORDER BY auto_id;
 
 UPDATE auto SET klima = 1 WHERE auto_id = 2;
-UPDATE auto SET uzhelyD = '2018-10-05' WHERE rendszam = 'BCD-582';
+UPDATE auto SET uzhelyD = DATE '2018-10-05' WHERE rendszam = 'BCD-582';
 UPDATE auto SET marka = 'Renault', tipus = 'Megane' WHERE auto_id = 2;
 UPDATE auto SET klima = 0 WHERE klima IS NULL;
-UPDATE auto SET uzhelyD = '2022-04-01' WHERE rendszam = 'BER-616';
+UPDATE auto SET uzhelyD = DATE '2022-04-01' WHERE rendszam = 'BER-616';
 UPDATE auto SET ar = 1000 WHERE rendszam LIKE 'B%6';
 
 SELECT marka, tipus FROM auto ORDER BY auto_id;
@@ -216,14 +235,15 @@ SELECT rendszam FROM auto WHERE klima = 1 ORDER BY auto_id;
 SELECT rendszam, ar FROM auto WHERE ar > 500 ORDER BY auto_id;
 SELECT * FROM auto WHERE marka = 'Opel' ORDER BY auto_id;
 SELECT rendszam FROM auto WHERE rendszam LIKE 'B%' ORDER BY auto_id;
-SELECT rendszam FROM auto WHERE uzhelyD LIKE '%-11-%' ORDER BY auto_id;
+SELECT rendszam FROM auto WHERE EXTRACT(MONTH FROM uzhelyD) = 11 ORDER BY auto_id;
 SELECT * FROM auto WHERE marka <> 'Opel' ORDER BY auto_id;
 SELECT rendszam FROM auto WHERE ar BETWEEN 600 AND 1200 ORDER BY auto_id;
 
-ALTER TABLE auto ADD COLUMN kategoria TEXT;
+ALTER TABLE auto ADD (kategoria VARCHAR2(20 CHAR));
 UPDATE auto SET kategoria = 'közép' WHERE auto_id <= 3;
 UPDATE auto SET kategoria = 'alsó' WHERE auto_id > 3;
 SELECT * FROM auto ORDER BY auto_id;
+COMMIT;
 ```
 
 **Ellenőrzés az utasítások sorrendjében.** Kezdetben hét sor van; a 4. sorban nincs ár, dátum és klíma, a 2. sor klímája is hiányzik. A frissítések után:
@@ -240,9 +260,9 @@ SELECT * FROM auto ORDER BY auto_id;
 | Ár 600–1200, a szélekkel együtt | `BCD-582`, `CGT-616`, `BER-616`, `CGT-616` |
 | Új kategória | 1–3: `közép`; 4–7: `alsó` |
 
-**További próba.** Az utolsó árszűrés projekciójában `SELECT DISTINCT rendszam ... ORDER BY rendszam` csak egyszer adja a `CGT-616`-ot. Az `IS NULL` hiányt tesztel (`= NULL` nem), a `%` akár üres karaktersorozatra is illik, és az ISO szöveg `%-11-%` mintája csak ebben a tárolási formában megbízható hónapszűrés. Egy nem egyedi rendszámra kiadott `UPDATE` egynél több sort írhat át; célzott módosításhoz használd az `auto_id`-t.
+**További próba.** Az utolsó árszűrésben `SELECT DISTINCT rendszam FROM auto WHERE ar BETWEEN 600 AND 1200 ORDER BY rendszam;` csak egyszer adja a `CGT-616`-ot. Az `IS NULL` hiányt tesztel (`= NULL` nem), a `LIKE` mintában a `%` nulla vagy több karaktert jelent. A novemberi szűrés az `EXTRACT` függvénnyel a dátum hónapját vizsgálja, nem a megjelenített szöveget. Egy nem egyedi rendszámra kiadott `UPDATE` egynél több sort írhat át; célzott módosításhoz használd az `auto_id`-t.
 
-A `sqlite3` parancssorában `.headers on` megjeleníti a fejlécet, `.mode markdown` Markdown-táblaként formáz, `.schema auto` kiírja a tábla definícióját. Ezek kliensparancsok, ne másold SQL-futtató mezőbe. A séma megtekintése után, eldobható gyakorló adatbázisban a forrás záró lépése `DROP TABLE auto;`: ez a táblát adataival együtt eltávolítja.
+Az oszlopokat és a megszorításokat a **SQL Workshop → Object Browser** felületén, az `AUTO` táblát kiválasztva nézheted meg. Ha végleg befejezted a gyakorlatot, és az `AUTO` a saját gyakorlótáblád, külön futtathatod a `DROP TABLE auto;` utasítást: ez a táblát adataival együtt eltávolítja. Az Oracle DDL-utasításai (`CREATE`, `ALTER`, `DROP`) implicit véglegesítést okoznak, így például az `ALTER TABLE` előtti módosításokat nem lehet utólag `ROLLBACK`-kal visszavonni.
 
 ## Féléves feladat – ER-terv
 
@@ -334,6 +354,6 @@ erDiagram
 **Források és lefedés** (1-től számozott PDF-oldalak, egybefogott diasorozatok):
 
 - `20_AB1Lev_E4_RelaciosAlgebra.pdf`: 2–3 alapok és jelölés, 4–61 egyoperandusú műveletek, 62–139 illesztések, 140–167 halmazműveletek/osztás és csoportosítás, 168–177 ellenőrző kérdések. A nyitó- és záródia nem ad külön feladatot.
-- `sql_commands_11_04.docx`: az `AUTO` adatállomány, módosítások, lekérdezések és sémaparancsok, SQLite-ra egységesítve.
+- `sql_commands_11_04.docx`: az `AUTO` adatállomány, módosítások, lekérdezések és sémaparancsok, Oracle Database 19c és APEX SQL Workshop használatához igazítva.
 - `feleves_feladat_1_resz.png`: a féléves ER-terv első része és táblaszáma; megegyezik az 5. gyakorlat PDF-jének 190. oldalán szereplő feladattal.
 - `Névtelen dokumentum.docx`: Oracle APEX munkaterület-igénylő űrlap képe, külön adatbázisfeladat nélkül. Személyes adatai nem részei a jegyzetnek.

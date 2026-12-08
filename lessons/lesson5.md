@@ -20,26 +20,30 @@
 
 ### Integritás és tervezési döntések
 
-- **Entitásintegritás:** a `PK` sorazonosító, értéke (összetett kulcsnál a teljes oszloptuplája) egyedi, egyik komponense sem hiányozhat. SQLite-ban régi kompatibilitási okból egy hagyományos táblában a nem `INTEGER PRIMARY KEY` kulcsmezőket érdemes külön `NOT NULL`-lal is jelölni.
-- **Hivatkozási integritás:** az `FK` oszlopai illeszkedjenek a hivatkozott `PK` vagy más megfelelő egyedi kulcs oszlopaihoz. Minden megadott hivatkozás létező sort címez; az egyszerű `FK` lehet `NULL`, ha opcionális. `UNIQUE` nélkül ugyanaz a cél több sorból hivatkozható; a `UNIQUE` és `NOT NULL` külön szabály. SQLite-ban több `NULL` is előfordulhat egy `UNIQUE` oszlopban, és az idegenkulcs-ellenőrzést kapcsolatonként be kell kapcsolni (`PRAGMA foreign_keys = ON;`).
+- **Entitásintegritás:** a `PK` sorazonosító, értéke (összetett kulcsnál a teljes oszloptuplája) egyedi, egyik komponense sem hiányozhat. Oracle-ben a `PRIMARY KEY` minden kulcsoszlopra biztosítja a `NOT NULL` szabályt, de nem generál automatikusan azonosítót.
+- **Hivatkozási integritás:** az `FK` oszlopai illeszkedjenek a hivatkozott `PK` vagy más megfelelő egyedi kulcs oszlopaihoz. Minden megadott hivatkozás létező sort címez; az egyszerű `FK` lehet `NULL`, ha opcionális. `UNIQUE` nélkül ugyanaz a cél több sorból hivatkozható; a `UNIQUE` és `NOT NULL` külön szabály. Oracle-ben egyetlen `UNIQUE` oszlopban több `NULL` is előfordulhat. Az alább deklarált idegen kulcs alapértelmezés szerint aktív, külön bekapcsolás nem kell.
 - **Részvétel:** a nem nullázható `FK` garantálja, hogy minden gyermeknek van szülője, de nem garantálja, hogy minden szülőnek van gyermeke. Ha ez utóbbi is kötelező, külön ellenőrzés kell. Ugyanez vonatkozik a kapcsolótábla oldalain elvárt minimumokra.
 - **Függőség:** `Hozzatartozo(DolgozoID FK, Nev, Rokonsag; PK(DolgozoID, Nev))` esetén `Nev` csak a dolgozón belül azonosít. Az `ON DELETE CASCADE` akkor jó, ha a dolgozó törlésekor valóban törölni kell a függő rekordokat; más esetben a törlés tiltása is védhető.
 - **Értékkészlet:** egyedi jellegű értékekhez jó a `Telefon(Dkod FK, Szam; PK(Dkod, Szam))`. Közös nyelvkészletnél legyen `Nyelv(Nykod PK, Nev UNIQUE)` és `Nyelvtudas(Dkod FK, Nykod FK; PK(Dkod, Nykod))`. Ha `(13,1)`, `(13,3)`, `(14,1)` a nyelvtudás és az `1` angol, a `3` kínai, akkor 13-as dolgozó mindkettőt, a 14-es csak az angolt tudja. A `Nyelv` egy helyen tartja a közös megnevezéseket; az FK kiszűri a nem létező kódot.
 - **Kapcsolati attribútum:** `JegyetKap(Neptun FK, KurzusKod FK, Jegy; PK(Neptun, KurzusKod))` egy jegyet enged meg hallgató–kurzus páronként. Több próbálkozáshoz próbálkozás-azonosító kell, nem a `Jegy` oszlopot kell automatikusan a kulcsba tenni.
 
-Önálló SQL-próba a kötelező `1:1` tárolt oldalára:
+Önálló SQL-próba a kötelező `1:1` tárolt oldalára (Oracle Database 19c). Az APEX **SQL Workshop → SQL Scripts** felületén futtasd egyben, vagy az **SQL Commands** felületén utasításonként, a megadott sorrendben. Olyan gyakorlósémát használj, amelyben az `OKTATO` és a `TANSZEK` név még szabad.
 
 ```sql
-PRAGMA foreign_keys = ON;
-CREATE TABLE oktato (id INTEGER PRIMARY KEY, nev TEXT NOT NULL);
+CREATE TABLE oktato (
+    id NUMBER(38, 0) PRIMARY KEY,
+    nev VARCHAR2(100 CHAR) NOT NULL
+);
 CREATE TABLE tanszek (
-    kod INTEGER PRIMARY KEY,
-    vezeto_id INTEGER NOT NULL UNIQUE,
-    kinevezes TEXT NOT NULL,
+    kod NUMBER(38, 0) PRIMARY KEY,
+    vezeto_id NUMBER(38, 0) NOT NULL UNIQUE,
+    kinevezes DATE NOT NULL,
     CONSTRAINT tanszek_vezeto_fk FOREIGN KEY (vezeto_id) REFERENCES oktato(id)
 );
-INSERT INTO oktato VALUES (1, 'Anna'), (2, 'Dénes');
-INSERT INTO tanszek VALUES (10, 1, '2026-10-21');
+INSERT INTO oktato (id, nev) VALUES (1, 'Anna');
+INSERT INTO oktato (id, nev) VALUES (2, 'Dénes');
+INSERT INTO tanszek (kod, vezeto_id, kinevezes) VALUES (10, 1, DATE '2026-10-21');
+COMMIT;
 ```
 
 További tanszékhez az `1` vezető `UNIQUE`, a `NULL` `NOT NULL`, a nem létező `99` pedig FK-hibát adna. A 2-es oktatóhoz nem kell tanszéknek vezetőként tartoznia.
@@ -54,7 +58,7 @@ erDiagram
     tanszek {
         int kod PK
         int vezeto_id FK, UK "NOT NULL"
-        string kinevezes
+        date kinevezes
     }
 ```
 
