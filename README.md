@@ -24,3 +24,5 @@ Az adatbázisos példák Oracle SQL-t használnak. Az APEX **SQL Workshop → SQ
 | [12.](lessons/lesson12.md) | ütemterv, 12. hét | Java JDBC és SQLite |
 
 **Kiegészítő gyakorlás:** [SQL-munkafüzet: dolgozók, osztályok, projektek és bérsávok](lessons/sql-munkafuzet.md) · [Oracle SQL Language Reference](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/)
+
+**Vizsgafelkészülés:** [Témánként válogatott kérdések a gyakorlati anyaghoz](vizsgakerdesek/README.md)
