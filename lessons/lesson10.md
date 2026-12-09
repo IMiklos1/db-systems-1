@@ -1,43 +1,83 @@
-# 10. gyakorlat – Dekompozíció, denormalizálás és N1NF
+# 10. gyakorlat – Normálformák: mikor bontsunk szét egy táblát?
 
-**Időtartam:** 90 perc. **Eszköz:** Oracle APEX, SQL Workshop, elkülönített gyakorlóséma. A példák egymás után futnak. A végére tudd megindokolni a felbontást, ellenőrizd az adatok visszaállíthatóságát, és mérlegeld, mikor érdemes mégis egy számított vagy beágyazott adatot tárolni.
+**Időtartam:** 90 perc. **Eszköz:** Oracle APEX, SQL Workshop, elkülönített gyakorlóséma. A SQL-blokkokat sorrendben futtasd. A gyakorlat végére három kérdésre tudsz válaszolni: **Melyik adat melyik táblába való? Össze tudom-e rakni az eredeti adatokat? Mikor éri meg mégis külön eltárolni valamit, amit ki tudnék számolni?**
 
 | Perc | Tevékenység |
 | --- | --- |
 | 0–10 | Bemelegítés: anomáliák és funkcionális függőségek |
-| 10–30 | Elmélet: kulcslezárás, normálformák, veszteségmentesség |
+| 10–30 | Egy táblából négy: 1NF, 2NF, 3NF lépésenként |
 | 30–55 | Vezetett SQL-labor: felbontás, ellenőrzés és hibás ellenpélda |
-| 55–68 | Önálló tervezési feladat: 3NF vagy BCNF? |
+| 55–68 | Vezetett mentoros példa: mit kér a BCNF a 3NF-en felül? |
 | 68–83 | Denormalizált összesítő és beágyazott JSON-adat |
 | 83–90 | Eredmények megbeszélése, kilépőkérdések |
 
-## 0–10 perc – Bemelegítés
+## 0–10 perc – Mi a baj ezzel a táblával?
 
-A `felvetel_nyers(hallgato_id, hallgato_nev, kurzus_id, kurzus_cim, oktato_id, oktato_nev, pont)` táblában egy sor egy hallgató egy kurzusfelvétele. Egy kurzusnak ebben a modellben egy oktatója van; a hallgató ugyanazt a kurzust egyszer veheti fel. A nevek nem egyediek.
+Képzeld el, hogy a kurzusfelvételeket egyetlen táblázatban kapod meg. **Egy sor egy hallgató egy kurzusfelvétele.** Ez a laborban használt `felvetel_nyers` tábla első három sora:
 
-Párban keressetek három hibalehetőséget: mi történik oktatói névváltoztatáskor, ha jelentkező nélkül szeretnénk kurzust rögzíteni, vagy ha töröljük egy kurzus utolsó felvételét? A három jelenség rendre **módosítási, beszúrási és törlési anomália**. Az üzleti szabályok számítanak: attól, hogy a mintaadatokban minden név különböző, még nem következik az egyediség.
+| Hallgatókód | Hallgató | Kurzuskód | Kurzus | Oktatókód | Oktató | Pont |
+| ---: | --- | ---: | --- | ---: | --- | ---: |
+| 1 | Anna | 10 | SQL | 7 | Nóra | 70 |
+| 1 | Anna | 20 | Modellezés | 8 | Imre | 80 |
+| 2 | Béla | 10 | SQL | 7 | Nóra | 90 |
 
-## 10–30 perc – A felbontás indoklása
+Egy kurzusnak most pontosan egy oktatója van, és ugyanaz a hallgató ugyanazt a kurzust csak egyszer veheti fel.
 
-`X → Y` azt jelenti, hogy ha két megengedett sorban az `X` attribútumértékek azonosak, akkor az `Y` értékei is azonosak. A `X⁺` lezárásához indulj `X`-ből, majd ismételten add hozzá a jobb oldalt, ha a bal oldal már benne van. A **szuperkulcs** lezárása az egész sémát adja; a **jelölt kulcs** minimális szuperkulcs.
+**Próbáld meg papíron:** át kell írni Nóra nevét, fel kell venni egy új kurzust jelentkező nélkül, majd törölni kell egy másik kurzus utolsó felvételét. Hol akadnál el?
 
-| Függőség | Indok |
-| --- | --- |
-| `hallgato_id → hallgato_nev` | Egy azonosítóhoz egy hallgatói név tartozik. |
-| `kurzus_id → kurzus_cim, oktato_id` | A kurzus címe és oktatója a kurzustól függ. |
-| `oktato_id → oktato_nev` | Az oktató neve nem a kurzus vagy a felvétel adata. |
-| `(hallgato_id, kurzus_id) → pont` | A pont az adott felvételhez tartozik. |
+<details>
+<summary>Mi történne?</summary>
 
-A pár lezárása minden oszlopot megad. Egyik tagját sem lehet elhagyni: `hallgato_id⁺` nem tartalmazza a kurzust, `kurzus_id⁺` pedig nem tartalmazza a hallgatót. A `kurzus_id → oktato_nev` tranzitívan következik a második és harmadik sorból.
+- **Módosítási anomália:** ha csak az egyik sorban javítod Nóra nevét, a 7-es oktatónak kétféle neve lesz.
+- **Beszúrási anomália:** a tábla felvételi sort vár; hallgató nélkül nincs hová beírni az új kurzust.
+- **Törlési anomália:** ha az utolsó felvételt törlöd, vele együtt eltűnik a kurzus címe és az is, hogy ki tanítja.
 
-- **1NF:** az itt használt lapos modellben egy cellában egy, a tartomány szerinti érték áll, nem ismétlődő oszlopcsoport vagy külön kezelendő tételek listája.
-- **2NF:** nincs olyan nem kulcsattribútum, amely valamely jelölt kulcs valódi részétől függ. A hallgatónév és a kurzuscím így külön táblába kerül.
-- **3NF:** minden nem triviális `X → A` függőségnél vagy `X` szuperkulcs, vagy `A` valamely jelölt kulcs része. A kurzus táblából ezért kivesszük a tranzitívan függő oktatónevet.
-- **BCNF:** minden nem triviális függőség bal oldala szuperkulcs. Szigorúbb feltétel, mint a 3NF.
+</details>
 
-**Veszteségmentesség:** az eredeti reláció vetületeinek természetes illesztése pontosan visszaadja az eredeti sorokat, hamis sorok nélkül. Bináris felbontásnál a közös oszlopoknak funkcionálisan meg kell határozniuk legalább az egyik rész összes oszlopát. Például a `kurzus_id` kulcs a kurzustáblában; az `oktato_id` kulcs az oktatótáblában. A tesztadat csak példa – az általános garanciát a függőség adja.
+## 10–30 perc – Normálformák lépésenként
 
-**Függőségmegőrzés:** a résztáblákra vetített függőségekből illesztés nélkül következnek az eredeti függőségek. A mostani négy üzleti függőség mind ellenőrizhető egy-egy táblában. Általánosan létezik veszteségmentes, függőségmegőrző 3NF-felbontás; egy BCNF-felbontás lehet veszteségmentes úgy is, hogy nem őriz meg minden függőséget.
+### 1NF – Egy felvétel legyen egy sor
+
+Anna két kurzust vett fel. Ahelyett, hogy egy cellába írnánk, hogy `SQL, Modellezés`, vagy újabb `kurzus1`, `kurzus2`, `kurzus3` oszlopokat nyitnánk, írjunk két sort. Így a harmadik felvételhez nem kell átírni a táblát, és mindegyikhez külön pontszám tartozhat. **A nyers táblánk már 1NF-ben van**, ettől még ismétlődhetnek benne az adatok.
+
+### 2NF – Kell az egész kulcs ehhez az adathoz?
+
+A pontszámhoz tudnod kell, **ki** és **melyik kurzuson** kapta. Anna kódja egyedül kevés (70 vagy 80 pont?), és az SQL kódja is kevés (Anna 70-et, Béla 90-et kapott). A `(hallgato_id, kurzus_id)` pár viszont azonosítja a felvétel sorát. Ez az **összetett kulcs**.
+
+A hallgató nevéhez elég a hallgató kódja, a kurzus címéhez és oktatójának kódjához pedig elég a kurzus kódja. Ez a **funkcionális függőség**: `kurzus_id → kurzus_cim` azt mondja, hogy azonos kurzuskódhoz azonos címnek kell tartoznia, nem azt, hogy a cím alapján is biztosan megtaláljuk a kódot. A függőség a megengedett adatokra vonatkozó szabály, nem pusztán véletlen egyezés a mintában.
+
+**A 2NF-hez** tedd a hallgató nevét a `hallgato` táblába, a kurzus adatait egy kurzustáblába, és a `felvetel` táblában hagyd meg a két kódot és a pontot. A pont a teljes kulcstól függ, a név és a cím nem.
+
+### 3NF – Nem egy másik adat mondja meg az értékét?
+
+A köztes kurzustáblában így gondolkodunk: **kurzuskód → oktatókód → oktatónév**. Az SQL kurzushoz a 7-es oktató tartozik, és a 7-es oktatót hívják Nórának. Ha Nóra két kurzust tanít, a neve mindkét kurzusnál ismétlődne. Ezt nevezzük **tranzitív függőségnek**: a kurzus kódja egy másik adaton, az oktató kódján keresztül mondja meg a nevet. Tedd át az oktató nevét az `oktato` táblába; a `kurzus` táblában az oktatókód marad. Most a név egyszer javítható, a kurzusok pedig ugyanarra a rekordra hivatkoznak.
+
+| Tábla | Egy sora mit mond? | Példasor |
+| --- | --- | --- |
+| `hallgato` | Az 1-es hallgatót Annának hívják. | `(1, Anna)` |
+| `kurzus` | A 10-es kurzus címe SQL, a 7-es oktató tanítja. | `(10, SQL, 7)` |
+| `oktato` | A 7-es oktatót Nórának hívják. | `(7, Nóra)` |
+| `felvetel` | Az 1-es hallgató 70 pontot kapott a 10-es kurzuson. | `(1, 10, 70)` |
+
+### Dekompozíció – Szétbontottuk. Vissza is tudjuk rakni?
+
+A **dekompozíció** a tábla felbontása kisebb, közös oszlopokkal összekapcsolható táblákra. Anna SQL-pontszáma továbbra is ott van a `felvetel` sorában (`1, 10, 70`). Az `1` alapján visszakereshető Anna neve, a `10` alapján a kurzuscím és az oktató kódja, abból pedig Nóra neve.
+
+- **Veszteségmentes?** Igen, ha a részekből pontosan az eredeti sorokat kapjuk vissza: nem hiányzik és nem keletkezik egyetlen felvétel sem. A példában a `kurzus_id` a kurzustáblában csak egy sorra mutat, ezért a felvételi sor nem sokszorozódik meg.
+- **Megőrzi a függőségeket?** Igen, ha az eredeti szabályokat összeillesztés nélkül, a résztáblák szabályaiból is biztosítani tudjuk. Például az `oktato` kulcsa megakadályozza, hogy a 7-es oktatókódhoz két név tartozzon. A két kérdés nem ugyanaz; a mentoros példa megmutatja, miért.
+
+<details>
+<summary>Pontosabban: kulcsok, lezárás és a normálformák definíciói</summary>
+
+- **Szuperkulcs:** olyan oszlophalmaz, amely az egész sort meghatározza. **Jelölt kulcs:** olyan szuperkulcs, amelyből egyetlen oszlop sem hagyható el. Az egyik jelölt kulcsot választjuk elsődleges kulcsnak.
+- **Lezárás (`X⁺`):** indulj az `X` oszlopokból, és add hozzá mindazt, ami a függőségek alapján meghatározható. Például a kurzus kódjából eljutsz az oktató nevéig, de nem a hallgató nevéig, így a kurzuskód önmagában nem szuperkulcs a nyers táblában.
+- **1NF:** ebben a modellben egy cellában egy, az oszlop értéktartományába tartozó érték szerepel, nem ismétlődő csoport vagy külön kezelendő tételek listája.
+- **2NF:** a tábla 1NF-ben van, és egyetlen, jelölt kulcsban sem szereplő oszlop sem függ valamely jelölt kulcs puszta részétől.
+- **3NF:** minden `X → A` függőségnél, ahol `A` nem része `X`-nek, vagy `X` szuperkulcs, vagy `A` szerepel legalább egy jelölt kulcsban. A kurzustáblás példa a gyakori esetet mutatja, amelyben nincs ilyen kivétel az oktatónévre.
+- **BCNF (Boyce–Codd-normálforma):** ugyanilyen függőségnél `X`-nek szuperkulcsnak kell lennie. Nincs kivétel akkor sem, ha `A` jelölt kulcsban szerepel.
+- **Két táblára bontás:** a felbontás pontosan akkor veszteségmentes a funkcionális függőségek alapján, ha a közös oszlopok valamelyik résztábla összes oszlopát meghatározzák. A minta visszaillesztése jó próba, de önmagában nem bizonyíték minden megengedett adatra.
+
+</details>
 
 ```mermaid
 erDiagram
@@ -68,7 +108,7 @@ erDiagram
 
 Az APEX-ben válaszd a **SQL Workshop → SQL Scripts** felületet a több utasításból álló blokkokhoz. A blokkokat sorrendben, ugyanabban a sémában futtasd, és az egyes ellenőrző lekérdezések eredményét külön nézd meg.
 
-Először vizsgáld meg a forrást. Az eltérő név ugyanahhoz az azonosítóhoz nem „tisztítható meg” automatikusan `MIN(nev)`-vel: tisztázni kell, melyik a helyes. Állj meg, ha a három ellenőrzés bármelyike sort ad.
+**1. Ellenőrizd, hogy a kiinduló adatok betartják-e a szabályokat.** Például az utolsó lekérdezés azt keresi, van-e olyan oktatókód, amelyhez két különböző nevet írtak. Ha a három ellenőrzés bármelyike sort ad, állj meg és tisztázd, melyik adat a helyes.
 
 ```sql
 CREATE TABLE felvetel_nyers (
@@ -111,7 +151,7 @@ erDiagram
     }
 ```
 
-Készítsd el a szülőtáblákat, majd a felvételeket. A visszaállító nézet a régi lekérdezéseknek adhat átmeneti felületet anélkül, hogy újra eltárolnánk az ismétlődő neveket.
+**2. Töltsd fel a négy táblát, és rakd össze a régi nézetet.** A `DISTINCT` miatt Anna neve csak egyszer kerül a `hallgato` táblába, akkor is, ha két felvétele van. A nézet `JOIN`-okkal állítja elő a régi oszlopokat; nem tárolja el újra az ismétlődő neveket.
 
 ```sql
 CREATE TABLE hallgato (id INTEGER PRIMARY KEY, nev VARCHAR2(100 CHAR) NOT NULL);
@@ -144,9 +184,9 @@ SELECT * FROM felvetel_nyers MINUS SELECT * FROM felvetel_visszaallitva;
 SELECT * FROM felvetel_visszaallitva MINUS SELECT * FROM felvetel_nyers;
 ```
 
-**Ellenőrzés:** mindkét `MINUS` üres; a nézetben öt sor van. Egy sima sorszám-összehasonlítással nem vennéd észre, ha egy hiányzó sort egy hibás sor helyettesítene. A `MINUS` halmazművelet; itt az összetett kulcs kizárja a duplikált sorokat. Az idegen kulcsokat az Oracle beszúráskor ellenőrzi. Próbaként egyetlen PL/SQL-blokkban módosítsd egy oktató nevét, kérdezd le a nézetet, majd görgess vissza: egyetlen forrássor módosulna, de minden érintett felvételnél frissülne a megjelenítés.
+**3. Olvasd le az eredményt.** Az első `MINUS` a hiányzó sorokat keresi, a második a fölösleges vagy hibás sorokat. Mindkettő üres; a nézetben öt sor van. Önmagában az ötös darabszám nem elég: egy hiányzó és egy hamis sor kiolthatná egymást a számlálásban.
 
-**Hibás felbontás.** Két külön hallgató két külön kurzust vesz fel, de az oktatójuk azonos. Ha csak `(hallgato, oktato)` és `(kurzus, oktato)` marad, az illesztés nem tudja megkülönböztetni a valódi párokat.
+**Ellenpélda: nem mindegy, mit tartunk meg.** Képzeld el külön példaként, hogy Nóra két kurzust tanít: Anna csak az SQL-t, Béla csak a Modellezést veszi fel. Ha csak azt tartjuk meg, hogy kik járnak Nórához, és milyen kurzusokat tanít Nóra, már nem tudjuk, melyikük melyik kurzust vette fel. Írd fel, milyen párokat fog előállítani a `JOIN`, majd futtasd a lekérdezést: a `MINUS` csak a kitalált párokat hagyja meg.
 
 ```mermaid
 flowchart LR
@@ -170,27 +210,22 @@ ORDER BY hallgato;
 
 **Várt két hamis sor:** Anna–Modellezés és Béla–SQL. Az `oktato` egyik vetületet sem határozza meg. A példa megmutatja, miért nem jó a hallgató–kurzus párt elhagyni.
 
-## 55–68 perc – Önálló tervezés: 3NF vagy BCNF?
+## 55–68 perc – BCNF: elég a 3NF?
 
-Adott `Mentoral(hallgato, kurzus, mentor)` és pontosan a következő üzleti függőségek: `(hallgato, kurzus) → mentor`, illetve `mentor → kurzus`. Egy mentor csak egy kurzushoz tartozik, de ugyanahhoz a kurzushoz több mentor tartozhat.
+Ez külön példa a kurzus oktatójától: **egy hallgatónak kurzusonként egy mentora van**, és **egy mentor csak egy kurzushoz tartozik**. Egy kurzusnak lehet több mentora, és egy mentor segíthet több hallgatónak is.
 
-```mermaid
-erDiagram
-    Mentoral {
-        code hallgato
-        code kurzus
-        code mentor
-    }
-```
+| Hallgató | Kurzus | Mentor |
+| --- | --- | --- |
+| Anna | SQL | M1 |
+| Béla | SQL | M1 |
+| Anna | Modellezés | M2 |
+| Cili | SQL | M3 |
 
-1. Keresd meg a jelölt kulcsokat. Döntsd el, hogy a séma 3NF-ben és BCNF-ben van-e.
-2. Bontsd fel a BCNF-et sértő függőség alapján. A közös attribútummal igazold a veszteségmentességet.
-3. Adj olyan kicsi, a résztáblákban érvényes adatállapotot, amely összekapcsolva megsérti az eredeti `(hallgato, kurzus) → mentor` szabályt. Miért nem oldja meg önmagában egy `UNIQUE` a két új táblában?
+**Mi azonosít egy sort?** A `(hallgato, kurzus)` párból tudjuk a mentort. A `(hallgato, mentor)` párból is megkapjuk az egész sort, mert minden mentorhoz egy kurzus tartozik. Mindkét pár **jelölt kulcs**. Az `M1` önmagában viszont nem azonosít egyetlen sort: Anna és Béla sorában is szerepel.
 
-<details>
-<summary>Ellenőrző megoldás</summary>
+**Itt válik el a 3NF és a BCNF.** A `(hallgato, kurzus) → mentor` mindkettőben rendben van: a bal oldal kulcs. A `mentor → kurzus` miatt viszont az M1–SQL adat ismétlődik. A 3NF megengedi ezt a függőséget, mert a jobb oldali `kurzus` egy jelölt kulcs része. A BCNF szigorúbb: ha a bal oldal **egy olyan oszlopot határoz meg, amely nincs benne**, akkor az egész sort is meg kell tudnia határozni. Az M1 mentorból a kurzust tudjuk, de a hallgatót nem. Ezért a tábla 3NF-ben van, de BCNF-ben nincs.
 
-A kulcsok `(hallgato, kurzus)` és `(hallgato, mentor)`. A `mentor → kurzus` jobb oldala kulcsattribútum, ezért 3NF-et nem sért, de `mentor` nem szuperkulcs, így BCNF-et sért. A BCNF-felbontás `MentorKurzus(mentor, kurzus)` és `HallgatoMentor(hallgato, mentor)`. A közös `mentor` meghatározza az első részt, tehát a felbontás veszteségmentes.
+**A bontás:** a `MentorKurzus(mentor, kurzus)` táblába egyszer írjuk be, melyik mentor melyik kurzushoz tartozik. A `HallgatoMentor(hallgato, mentor)` táblában marad, hogy ki kinek segít. A közös `mentor` a `MentorKurzus` kulcsa, ezért a bontás veszteségmentes.
 
 ```mermaid
 erDiagram
@@ -205,13 +240,27 @@ erDiagram
     }
 ```
 
-`MentorKurzus`: `(M1, SQL)`, `(M2, SQL)`; `HallgatoMentor`: `(Anna, M1)`, `(Anna, M2)`. Mindkét táblában érvényesek a kulcsok, de Annának így két mentora lenne ugyanabban a kurzusban. A csak hallgatóra adott `UNIQUE` túl szigorú lenne: külön kurzusokhoz megengedett külön mentor. Megtartható a 3NF-séma, vagy külön, a két táblát együtt vizsgáló ellenőrzés tervezhető.
+**Próbáld ki fejben:** a fenti példa alapján M1 és M3 is az SQL kurzushoz tartozik. Felveheted-e Anna meglévő M1-es sora mellé az `(Anna, M3)` sort úgy, hogy egyik résztábla kulcsa se sérüljön?
+
+<details>
+<summary>Megoldás: mit veszítünk a bontással?</summary>
+
+Igen, az `(Anna, M3)` új pár, tehát a `HallgatoMentor` kulcsa elfogadja. Összeillesztés után viszont Annának **két mentora lenne SQL-ből**, ami tilos. Ez nem mond ellent a veszteségmentességnek: egy már helyes eredeti táblát vissza tudunk állítani, de a két résztábla saját szabályai nem szűrnek ki minden új, hibás kombinációt. A csak hallgatóra adott `UNIQUE` túl szigorú lenne: Annának lehet külön mentora Modellezésből. Ilyenkor megtarthatjuk a 3NF-sémát, vagy a két táblát együtt vizsgáló külön ellenőrzést tervezhetünk.
 
 </details>
 
 ## 68–83 perc – Denormalizálás és N1NF
 
-**Denormalizálás:** szándékosan tárolunk levezethető adatot, például egy költséges összesítés eredményét. Az előnye lehet olcsóbb olvasás; ára a több tárolás, frissítési munka és az eltérés veszélye. Először hasonlítsd össze a normál lekérdezést, nézetet és indexelést. Csak mért igénynél vezess be gyorsítótárat, és határozd meg, ki és mikor frissíti. A lenti két számláló lekérdezés azonnal megmutatja az eltérést; nem teljesítménymérés.
+### Denormalizálás – Megszámoljuk vagy előre eltároljuk?
+
+A kurzuslista minden megnyitásakor kiírjuk, hányan járnak a Modellezésre. A biztos forrás a `felvetel` tábla: most két jelentkezés van benne a 20-as kurzushoz. Két megoldásunk van:
+
+| Megoldás | Mit nyerünk? | Mi az ára? |
+| --- | --- | --- |
+| Minden megnyitáskor `COUNT(*)` | A számot közvetlenül a felvételekből kapjuk. | Minden megnyitáskor számolunk. |
+| A kiszámolt számot külön tároljuk | Megnyitáskor elég kiolvasni az összesítőt. | Ha csak a felvételt írjuk be, a kijelzett szám elavul. |
+
+A második megoldás a **denormalizálás** egyik példája: szándékosan tárolunk egy olyan adatot, amelyet már le tudnánk vezetni. Akkor érdemes megfontolni, ha méréssel igazoltuk, hogy az összesítés lassú, és eldöntöttük, ki, mikor és hogyan frissíti a tárolt számot.
 
 ```mermaid
 erDiagram
@@ -251,7 +300,9 @@ END;
 /
 ```
 
-Kurzus `20`: a `DBMS_OUTPUT`-ban a tárolt, tényleges és frissített érték rendre **2, 3, 3**. A `ROLLBACK TO proba` a felvételt és az összesítő frissítését is visszavonja. Gyakorlati döntés: kell-e azonnali frissesség, vagy az összesítés késhet? Az előbbihez a teljes írási útvonalat (beszúrás, törlés, kurzusváltás) kell lefedni.
+**Mielőtt futtatod:** Béla felveszi a Modellezést. Mennyit mutat az összesítő, ha még nem frissítettük? Az APEX kimenetében először ezt látod: **tárolt 2, tényleges 3**. Frissítés után a tárolt szám is **3**. A `ROLLBACK TO proba` mindkét változtatást visszavonja. Ez nem sebességmérés: azt mutatja meg, hogyan csúszhat szét a két érték. Ha a számnak mindig pontosnak kell lennie, a törlésekről és a kurzusváltásokról sem feledkezhetünk meg.
+
+### Kitekintés: beágyazott adatok (N1NF)
 
 **N1NF / NF² (nem első normálformájú, beágyazott modell):** egy attribútum értéke akár egy belső reláció is lehet. Például egy kurzussor tartalmazhat egy `Felvételek(hallgato_id, pont)` résztáblát. Az Oracle-ben a `JSON_TABLE` segítségével bonthatjuk sorokra az ezt szemléltető JSON-tömböt. A tömb **nem** formális NF²-reláció: rendezett, az ismétlődés megengedett, és nincs elemenkénti idegenkulcs-szabály.
 
@@ -286,8 +337,13 @@ Belső illesztésnél a 20-as kurzus eltűnik. A megismételt tömbelem egy tov�
 
 ## 83–90 perc – Kilépőkérdések
 
-1. Mi a különbség a veszteségmentesség és a függőségmegőrzés között? Magyarázd meg az egyik példával.
-2. Miből látszik, hogy a tárolt létszám elavult? Mitől lesz a frissítése megbízható?
-3. Hol tárolnád a kurzusfelvételeket, ha kell egyediség, idegen kulcs és gyakori keresés hallgató szerint? Mikor választanál inkább JSON-os megjelenítést?
+1. Anna pontszáma és Nóra neve melyik táblába került, és miért?
+2. Miért megengedett a `mentor → kurzus` függőség 3NF-ben, és miért nem BCNF-ben? Melyik szabályt kell külön ellenőrizni a bontás után?
+3. A kurzuslistán két fő látszik, a jelentkezéseknél viszont három. Melyikből indulnál ki, és mikor érné meg külön tárolni a létszámot?
 
-**Internetes források:** [University of Virginia – 3NF, BCNF és a felbontás tulajdonságai](https://www.cs.virginia.edu/~up3f/cs4750/slides/4750meet10-11-3NF-BCNF.pdf), [National University of Singapore – beágyazott relációk](https://www.comp.nus.edu.sg/~lingtw/cs4221/nested.relation.pdf), [Oracle – `JSON_TABLE`](https://docs.oracle.com/en/database/oracle/oracle-database/19/adjsn/function-JSON_TABLE.html).
+**Internetes források és továbbolvasás:**
+
+- [Adrienne Watt: Database Design – Normalization](https://opentextbc.ca/dbdesign01/chapter/chapter-12-normalization/) – nyílt tankönyv, iskolai példákkal az 1NF–3NF és a BCNF szemléltetésére.
+- [UC Berkeley CS 186: FDs and Normalization](https://cs186berkeley.net/notes/note13/#fds-and-normalization) – a függőségek, kulcsok, lezárás és BCNF pontosabb tárgyalása.
+- [IBM Db2: Database design with denormalization](https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=design-database-denormalization) – mikor érheti meg a gyorsabb olvasásért az összetettebb frissítés?
+- [National University of Singapore – beágyazott relációk](https://www.comp.nus.edu.sg/~lingtw/cs4221/nested.relation.pdf) · [Oracle – `JSON_TABLE`](https://docs.oracle.com/en/database/oracle/oracle-database/19/adjsn/function-JSON_TABLE.html)
